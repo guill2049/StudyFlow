@@ -1,5 +1,7 @@
 # SDD — Documento de Design de Software (Software Design Document)
 
+Este SDD descreve **como o software é organizado internamente**: módulos, contratos de dados, prompts, componentes visuais e decisões de design. Os requisitos funcionais e não funcionais do produto estão no [PRD](./02-prd.md); a visão de componentes, integrações e implantação está no [Documento de Arquitetura](./03-arquitetura.md).
+
 **Versão do Documento:** 1.0  
 **Data:** 01/12/2026  
 **Sistema:** StudyFlow  
@@ -9,6 +11,8 @@
 ## 1. Propósito do Documento
 
 Este SDD descreve o design interno do **StudyFlow** com base nos arquivos atuais (`app.py`, `db.py`, `ai.py`, `.streamlit/config.toml`), detalhando módulos, assinaturas, contratos de dados, engenharia de prompts, sistema visual e diretrizes de design para as **Etapas 2 e 3**.
+
+A solução de IA é **generativa (GenAI)**: o LLM produz um plano textual estruturado condicionado pelos dados da atividade e pelo prompt de sistema. Não há um classificador treinado ou uma etapa de classificação como mecanismo de geração. O código da aplicação faz validação estrutural com Pydantic e calcula deterministicamente o tempo total.
 
 ---
 
@@ -85,6 +89,8 @@ class Plano(BaseModel):
 3. `_chamar_modelo(...)` utiliza `temperature=0.3`, `max_completion_tokens=4000`, tenta `response_format={"type": "json_schema", ...}` e faz fallback para `{"type": "json_object"}` em caso de `openai.BadRequestError`.
 4. `_extrair_json(texto)` remove eventuais cercas Markdown (```` ```json ````).
 5. Em falha de `JSONDecodeError` ou `ValidationError`, reenvia o histórico com instrução corretiva até `MAX_TENTATIVAS`.
+
+O prompt efetivamente usado na v1.0 é `SYSTEM_PROMPT` em `ai.py`; ele define o papel de planejamento acadêmico, formato JSON, idioma, quantidade de etapas e recomendações, e orienta a considerar prazo e dificuldade. O conteúdo integral e sua evolução devem permanecer rastreáveis no código ou no histórico de versões do repositório.
 
 ---
 
