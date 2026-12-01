@@ -1,5 +1,7 @@
 # PRD — Documento de Requisitos do Produto (Product Requirements Document)
 
+Este PRD registra **o que o StudyFlow deve oferecer**: objetivos do produto, escopo, requisitos funcionais e não funcionais e regras de negócio. O detalhamento dos módulos e contratos internos está no [SDD](./04-sdd.md); a estrutura técnica e as decisões de implantação estão no [Documento de Arquitetura](./03-arquitetura.md).
+
 **Versão do Documento:** 1.0  
 **Data:** 01/12/2026  
 **Produto:** StudyFlow  
@@ -16,6 +18,14 @@ O **StudyFlow** é uma aplicação web de organização acadêmica assistida por
 2. **Aumentar a previsibilidade de entregas** por meio de indicadores visuais de prazo, prioridade e tempo estimado.
 3. **Evoluir da geração estática (v1.0) para planejamento detalhado e conversacional (v2.0)**, permitindo que o plano seja acompanhado etapa a etapa e ajustado em diálogo com a IA.
 
+### 1.2 Abordagem de Inteligência Artificial
+
+O produto adota **IA generativa (GenAI)** para transformar o contexto textual de cada atividade em um plano de estudo novo e estruturado. A implementação atual envia nome, descrição, prazo e dificuldade a um modelo de linguagem (LLM), solicita uma resposta JSON e valida o resultado com Pydantic.
+
+Um modelo de classificação não atende ao objetivo principal: ele poderia categorizar atividades ou atribuir rótulos, mas não produziria as etapas, descrições e recomendações personalizadas exigidas pelo produto. Regras determinísticas continuam adequadas para validações e cálculos, como validar campos e somar a duração das etapas; elas complementam a geração, sem substituí-la.
+
+Na versão atual, a integração usa um endpoint compatível com a API OpenAI, com Groq como configuração padrão. O provedor e o modelo são configuráveis por variáveis de ambiente.
+
 ---
 
 ## 2. Escopo do Produto: Estado Atual (v1.0) vs. Evolução (v2.0)
@@ -23,7 +33,7 @@ O **StudyFlow** é uma aplicação web de organização acadêmica assistida por
 | Módulo / Capacidade | Estado Atual (`v1.0` implementado) | Evolução Planejada (`v2.0` — Etapas 2 e 3) |
 |---|---|---|
 | **Gestão de Atividades** | Cadastro com nome, descrição, prazo e dificuldade (`Fácil`, `Média`, `Difícil`), listagem ordenada, conclusão/reabertura e exclusão com confirmação em cascata. | Edição de atividades existentes, filtros por status/dificuldade e contexto adicional opcional (tempo disponível/dia). |
-| **Geração de Planos com IA** | Plano único por atividade via API compatível com OpenAI (Groq padrão) e validação Pydantic (`analise`, `prioridade`, `etapas`, `recomendacoes`). | Planos enriquecidos com objetivo da etapa, subtarefas acionáveis/checklist, entregável esperado, materiais/estratégia de estudo e explicação clara da priorização. |
+| **Geração de Planos com GenAI** | Geração única por atividade via LLM em API compatível com OpenAI (Groq padrão), com saída JSON validada por Pydantic (`analise`, `prioridade`, `etapas`, `recomendacoes`). | Planos enriquecidos com objetivo da etapa, subtarefas acionáveis/checklist, entregável esperado, materiais/estratégia de estudo e explicação clara da priorização. |
 | **Acompanhamento de Execução** | Conclusão no nível da atividade inteira (`concluida_em`). | Progresso granular por etapa do plano (marcar etapas concluídas, barra de progresso do plano). |
 | **Interação Usuário–IA** | Chamada única (*one-shot*) sem refinamento nem diálogo posterior. | Chat contextualizado vinculado à atividade e ao plano, ações rápidas de ajuste (ex.: encurtar tempo, detalhar etapa, gerar exercícios/resumo) e replanejamento versionado. |
 | **Dashboard e Histórico** | KPIs (`Concluídas`, `Planos gerados`, `Prazos em 7 dias`, `Tempo planejado`), top 3 prazos, rosca de cobertura, barras dos últimos 7 dias, agenda e histórico com busca. | Indicadores de progresso das etapas e acesso rápido do Painel/Histórico para retomar a conversa com a IA. |
@@ -41,7 +51,7 @@ Os códigos `RF01`, `RF02`, `RF05` e `RF06` preservam a rastreabilidade já adot
 | **RF01** | Cadastro de Atividade | Permitir cadastrar atividade com `nome` (3–80 chars), `descricao` (10–1000 chars), `prazo` (ISO `YYYY-MM-DD`, não anterior a hoje) e `dificuldade` (`Fácil`, `Média`, `Difícil`). | `db.criar_atividade`, `app.pagina_atividades` |
 | **RF02** | Listagem, Conclusão e Exclusão de Atividades | Listar atividades ordenando pendentes por prazo crescente; permitir concluir (`concluida_em`), reabrir e excluir atividade após confirmação explícita do usuário. | `db.listar_atividades`, `db.concluir_atividade`, `db.reabrir_atividade`, `db.excluir_atividade` |
 | **RF03** | Dashboard Acadêmico (Painel) | Exibir indicadores (`Concluídas`, `Planos gerados`, `Prazos em 7 dias`, `Tempo planejado`), cards dos 3 prazos mais próximos, gráfico de cobertura de planejamento, gráfico semanal de planos gerados e agenda futura. | `app.pagina_painel` |
-| **RF04** | Geração de Plano com IA | Enviar dados da atividade + situação do prazo para LLM (Groq/OpenAI-compatible) e validar JSON estruturado via Pydantic (`Plano` com 3–8 `Etapa`s e 2–4 recomendações, `tempo_total_min` calculado). | `ai.gerar_plano` |
+| **RF04** | Geração de Plano com GenAI | Enviar dados da atividade + situação do prazo a um LLM (Groq/OpenAI-compatible), solicitar JSON estruturado e validar via Pydantic (`Plano` com 3–8 `Etapa`s e 2–4 recomendações, `tempo_total_min` calculado). | `ai.gerar_plano` |
 | **RF05** | Persistência e Unicidade Inicial de Planos | Salvar plano serializado em JSON associado a `atividade_id` com modelo utilizado e timestamp; impedir geração duplicada quando a atividade já possui plano ou está concluída. | `db.salvar_plano`, `db.atividade_tem_plano` |
 | **RF06** | Histórico e Consulta de Planos | Listar planos gerados com filtro textual por nome da atividade, exibindo modelo utilizado, data/hora e detalhamento completo do plano em expanders. | `db.listar_planos`, `app.pagina_historico` |
 
@@ -72,7 +82,7 @@ Os códigos `RF01`, `RF02`, `RF05` e `RF06` preservam a rastreabilidade já adot
 | **RNF01** | **Confiabilidade da IA** | Toda resposta estruturada de plano deve ser validada com Pydantic antes de ser exibida ou salva, com mecanismo de nova tentativa (`MAX_TENTATIVAS = 2`) e fallback entre `json_schema` e `json_object`. |
 | **RNF02** | **Segurança e Privacidade** | Segredos (`LLM_API_KEY`, chaves Langfuse) devem residir apenas em `.env` (ignorado pelo Git). Todo texto do usuário e da IA renderizado em HTML customizado deve passar por escape (`html.escape`). Consultas SQL devem ser sempre parametrizadas. |
 | **RNF03** | **Integridade Referencial** | O banco SQLite deve operar com `PRAGMA foreign_keys = ON` e exclusão em cascata (`ON DELETE CASCADE`) para planos (e futuramente mensagens de chat) ao remover uma atividade. |
-| **RNF04** | **Observabilidade** | Chamadas de LLM devem ser rastreadas automaticamente no Langfuse quando as chaves estiverem configuradas, sem que falhas de telemetria interrompam a aplicação. |
+| **RNF04** | **Observabilidade** | Quando as chaves Langfuse estiverem configuradas, a integração deve instrumentar chamadas ao LLM. Falhas ao enviar os eventos de finalização (`flush`) são ignoradas para preservar o fluxo principal; a tolerância a falhas ocorridas durante a própria chamada instrumentada deve ser verificada e aprimorada se necessário. |
 | **RNF05** | **Usabilidade e Responsividade** | Interface limpa com paleta consistente independentemente do tema claro/escuro do navegador, feedback claro de erro/sucesso e adaptação para telas menores (`@media (max-width: 768px)`). |
 | **RNF06** | **Desempenho** | Carregamento local das páginas em < 300 ms e timeout máximo configurado de 60s para chamadas à API de IA, com indicador visual (`st.spinner`). |
 | **RNF07** | **Portabilidade** | Aplicação autocontida em Python + SQLite, executável via `streamlit run app.py` em Linux, Windows e macOS. |
