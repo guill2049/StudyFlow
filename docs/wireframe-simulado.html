@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyFlow — Simulação de Wireframes (v1.0 &amp; v2.0)</title>
+  <style>
+    :root {
+      --sf-ink: #1f2e2e;
+      --sf-surface: #e0ebeb;
+      --sf-accent: #75a3a3;
+      --sf-accent-dark: #3f6666;
+      --sf-tint: #cadcdc;
+      --sf-mist: #f0f5f5;
+      --sf-line: #c2d4d4;
+      --sf-muted: #5b7171;
+      --sf-hot: #c93c41;
+      --sf-warn: #a56a00;
+      --sf-ok: #1a7f55;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #dfe7e7;
+      color: var(--sf-ink);
+    }
+
+    .topbar {
+      background: #141f1f;
+      color: #e0ebeb;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid var(--sf-accent);
+    }
+    .topbar-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge-wf {
+      background: var(--sf-accent);
+      color: var(--sf-ink);
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+    }
+    .mode-btn {
+      border: 1px solid #486363;
+      background: transparent;
+      color: #c2d4d4;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .mode-btn.active {
+      background: var(--sf-accent);
+      color: var(--sf-ink);
+      border-color: var(--sf-accent);
+    }
+
+    .frame {
+      max-width: 1320px;
+      margin: 20px auto;
+      background: var(--sf-mist);
+      border: 2px dashed #7f9c9c;
+      border-radius: 16px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 760px;
+      box-shadow: 0 12px 32px rgba(20, 31, 31, 0.14);
+    }
+
+    .sidebar {
+      background: var(--sf-ink);
+      color: var(--sf-surface);
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(224,235,235,0.12);
+    }
+    .logo {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      background: var(--sf-accent);
+      color: var(--sf-ink);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+    .brand small { color: #8fb0b0; display: block; font-size: 0.75rem; }
+
+    .nav { display: flex; flex-direction: column; gap: 6px; }
+    .nav-btn {
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: #a9c4c4;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .nav-btn:hover { background: rgba(224,235,235,0.08); }
+    .nav-btn.active { background: var(--sf-accent); color: var(--sf-ink); }
+
+    .wf-note {
+      margin-top: auto;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: #9ab7b7;
+      background: rgba(255,255,255,0.05);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px dashed rgba(148,184,184,0.35);
+    }
+
+    .main {
+      padding: 26px 28px 36px;
+      overflow-y: auto;
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .page-title { font-size: 1.7rem; font-weight: 800; margin: 0; }
+    .page-sub { color: var(--sf-muted); font-size: 0.92rem; margin: 4px 0 0; }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--sf-line);
+      background: var(--sf-surface);
+      color: var(--sf-ink);
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--sf-accent);
+      border-color: var(--sf-accent);
+      color: var(--sf-ink);
+    }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .grid-main {
+      display: grid;
+      grid-template-columns: 2.2fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .grid-split {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--sf-surface);
+      border: 1px solid var(--sf-line);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .card-wf {
+      border-style: dashed;
+      border-color: #7d9d9d;
+    }
+    .card-title { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+    .card-sub { color: var(--sf-muted); font-size: 0.82rem; margin-bottom: 12px; }
+
+    .stat { display: flex; align-items: center; gap: 12px; }
+    .stat-icon {
+      width: 42px; height: 42px; border-radius: 11px;
+      background: var(--sf-tint); color: var(--sf-accent-dark);
+      display: grid; place-items: center; font-weight: 800;
+    }
+    .stat-num { font-size: 1.4rem; font-weight: 800; line-height: 1.1; }
+    .stat-label { font-size: 0.78rem; color: var(--sf-muted); }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .tag {
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700;
+      background: var(--sf-tint); color: var(--sf-accent-dark);
+    }
+    .tag-ok { background: #c9e8da; color: var(--sf-ok); }
+    .tag-warn { background: #f1e2bd; color: var(--sf-warn); }
+    .tag-hot { background: #f2d3d4; color: var(--sf-hot); }
+
+    .agenda-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid var(--sf-line);
+    }
+    .agenda-item:last-child { border-bottom: none; }
+    .date-box {
+      min-width: 44px; background: var(--sf-tint); border-radius: 10px;
+      text-align: center; padding: 5px 0; font-size: 0.72rem; font-weight: 700;
+      color: var(--sf-accent-dark);
+    }
+    .date-box b { display: block; font-size: 1rem; }
+
+    .donut-wrap { display: flex; align-items: center; gap: 18px; }
+    .donut {
+      width: 110px; height: 110px; border-radius: 50%;
+      background: conic-gradient(var(--sf-accent) 0 60%, var(--sf-line) 60% 100%);
+      display: grid; place-items: center;
+    }
+    .donut-hole {
+      width: 76px; height: 76px; border-radius: 50%; background: var(--sf-surface);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 0.72rem; color: var(--sf-muted);
+    }
+    .donut-hole b { font-size: 1.15rem; color: var(--sf-ink); }
+
+    .bars { display: flex; align-items: flex-end; gap: 10px; height: 115px; }
+    .bar-col { flex: 1; text-align: center; font-size: 0.72rem; color: var(--sf-muted); }
+    .bar { background: var(--sf-accent); border-radius: 6px 6px 2px 2px; margin: 4px auto; width: 24px; }
+
+    .field {
+      background: var(--sf-mist); border: 1px solid var(--sf-line); border-radius: 9px;
+      padding: 9px 11px; font-size: 0.85rem; color: var(--sf-muted); margin-bottom: 10px;
+    }
+    .label { font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; display: block; }
+
+    .step {
+      display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--sf-line);
+    }
+    .step:last-child { border-bottom: none; }
+    .step-n {
+      width: 28px; height: 28px; border-radius: 50%; background: var(--sf-accent);
+      display: grid; place-items: center; font-weight: 800; font-size: 0.82rem; flex-shrink: 0;
+    }
+
+    .progress-bar {
+      height: 10px; background: var(--sf-line); border-radius: 999px; overflow: hidden; margin: 8px 0 14px;
+    }
+    .progress-fill { height: 100%; background: var(--sf-ok); width: 45%; }
+
+    .subtask {
+      display: flex; align-items: center; gap: 8px; font-size: 0.83rem; margin: 5px 0;
+    }
+
+    .chat-box {
+      display: flex; flex-direction: column; gap: 10px;
+      background: var(--sf-mist); border: 1px solid var(--sf-line);
+      border-radius: 12px; padding: 12px; min-height: 290px;
+    }
+    .msg {
+      padding: 9px 12px; border-radius: 11px; font-size: 0.84rem; line-height: 1.45; max-width: 92%;
+    }
+    .msg-ai { background: var(--sf-surface); border: 1px solid var(--sf-line); align-self: flex-start; }
+    .msg-user { background: var(--sf-accent); color: var(--sf-ink); align-self: flex-end; font-weight: 500; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 960px) {
+      .frame { grid-template-columns: 1fr; }
+      .grid-4, .grid-3, .grid-2, .grid-main, .grid-split { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">
+      <span class="badge-wf">Wireframe Simulado</span>
+      <span>StudyFlow — Simulação Estrutural das Interfaces</span>
+    </div>
+    <div class="mode-switch">
+      <button class="mode-btn active" onclick="setVersion('v1', this)">Versão Atual (v1.0)</button>
+      <button class="mode-btn" onclick="setVersion('v2', this)">Visão Evolutiva (v2.0 — Etapas 2 &amp; 3)</button>
+    </div>
+  </header>
+
+  <div class="frame">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">SF</div>
+        <div>
+          <strong>StudyFlow</strong>
+          <small>Planejador de estudos com IA</small>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" onclick="setPage('painel', this)">Painel</button>
+        <button class="nav-btn" onclick="setPage('atividades', this)">Atividades</button>
+        <button class="nav-btn" onclick="setPage('historico', this)">Histórico</button>
+        <button class="nav-btn v2-only hidden" onclick="setPage('assistente', this)">Plano &amp; Tutor IA (v2.0)</button>
+      </nav>
+
+      <div class="wf-note" id="wf-note">
+        <strong>Modo v1.0 (Atual):</strong><br/>
+        Representação fiel dos componentes atuais de <code>app.py</code>: Painel, Atividades com geração única e Histórico.
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- PÁGINA 1: PAINEL -->
+      <section id="page-painel">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Painel</h1>
+            <p class="page-sub">Hoje, 1 de dezembro — veja o que precisa de atenção primeiro.</p>
+          </div>
+          <button class="btn btn-primary" onclick="jumpAtividades()">+ Nova atividade</button>
+        </div>
+
+        <div class="grid-4">
+          <div class="card stat"><div class="stat-icon">✓</div><div><div class="stat-num">2/5</div><div class="stat-label">Concluídas</div></div></div>
+          <div class="card stat"><div class="stat-icon">✦</div><div><div class="stat-num">3</div><div class="stat-label">Planos gerados</div></div></div>
+          <div class="card stat"><div class="stat-icon">📅</div><div><div class="stat-num">2</div><div class="stat-label">Prazos em 7 dias</div></div></div>
+          <div class="card stat"><div class="stat-icon">🕒</div><div><div class="stat-num">4h30</div><div class="stat-label">Tempo planejado</div></div></div>
+        </div>
+
+        <div class="grid-main">
+          <div>
+            <div class="card-title">Prazos mais próximos</div>
+            <div class="card-sub">As atividades que vencem primeiro.</div>
+            <div class="grid-3" style="margin-bottom:16px">
+              <div class="card">
+                <div class="tags"><span class="tag tag-warn">Média</span><span class="tag tag-ok">Plano gerado</span></div>
+                <div class="card-title">POO em Java</div>
+                <p class="card-sub">Estudar herança, interfaces e polimorfismo para avaliação.</p>
+                <small style="color:var(--sf-hot);font-weight:700">02/12 · Vence amanhã</small>
+              </div>
+              <div class="card">
+                <div class="tags"><span class="tag tag-hot">Difícil</span><span class="tag">Sem plano</span></div>
+                <div class="card-title">Lista Cálculo II</div>
+                <p class="card-sub">Resolver 15 exercícios de integrais impróprias e séries.</p>
+                <small style="color:var(--sf-warn);font-weight:700">04/12 · Em 3 dias</small>
+              </div>
+              <div class="card">
+                <div class="tags"><span class="tag tag-ok">Fácil</span><span class="tag tag-ok">Plano gerado</span></div>
+                <div class="card-title">Resumo de SO</div>
+                <p class="card-sub">Ler capítulo 4 sobre escalonamento de processos.</p>
+                <small style="color:var(--sf-muted);font-weight:700">07/12 · Em 6 dias</small>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title">Cobertura de planejamento</div>
+                <div class="card-sub">Atividades que já têm plano gerado.</div>
+                <div class="donut-wrap">
+                  <div class="donut"><div class="donut-hole"><b>60%</b><span>planejado</span></div></div>
+                  <div style="font-size:0.85rem;line-height:1.8">
+                    <div>● Com plano: 3</div>
+                    <div>○ Sem plano: 2</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-title">Planos nos últimos 7 dias</div>
+                <div class="card-sub">Quantos planos você gerou por dia.</div>
+                <div class="bars">
+                  <div class="bar-col">1<div class="bar" style="height:40px"></div>qui</div>
+                  <div class="bar-col">0<div class="bar" style="height:6px;background:var(--sf-line)"></div>sex</div>
+                  <div class="bar-col">2<div class="bar" style="height:80px"></div>sáb</div>
+                  <div class="bar-col">0<div class="bar" style="height:6px;background:var(--sf-line)"></div>dom</div>
+                  <div class="bar-col">1<div class="bar" style="height:40px"></div>seg</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Agenda</div>
+            <div class="card-sub">Próximos prazos.</div>
+            <div class="agenda-item">
+              <div class="date-box"><b>02</b>dez</div>
+              <div style="flex:1"><strong>POO em Java</strong><div class="card-sub" style="margin:0">Vence amanhã</div></div>
+              <span class="tag tag-warn">Média</span>
+            </div>
+            <div class="agenda-item">
+              <div class="date-box"><b>04</b>dez</div>
+              <div style="flex:1"><strong>Lista Cálculo II</strong><div class="card-sub" style="margin:0">Em 3 dias</div></div>
+              <span class="tag tag-hot">Difícil</span>
+            </div>
+            <div class="agenda-item">
+              <div class="date-box"><b>07</b>dez</div>
+              <div style="flex:1"><strong>Resumo de SO</strong><div class="card-sub" style="margin:0">Em 6 dias</div></div>
+              <span class="tag tag-ok">Fácil</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA 2: ATIVIDADES -->
+      <section id="page-atividades" class="hidden">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Atividades</h1>
+            <p class="page-sub">Cadastre suas atividades e gere um plano de execução para cada uma.</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div class="card-title">Plano gerado: POO em Java</div>
+            <span class="tag">Modelo: openai/gpt-oss-20b</span>
+          </div>
+          <div class="grid-2" style="margin:12px 0">
+            <div class="card" style="background:var(--sf-mist)">
+              <span class="tag tag-hot">Alta</span>
+              <div class="stat-label" style="margin-top:6px">Prioridade</div>
+            </div>
+            <div class="card" style="background:var(--sf-mist)">
+              <div class="stat-num">2h15</div>
+              <div class="stat-label">Tempo estimado</div>
+            </div>
+          </div>
+          <div class="card-title">Análise da atividade</div>
+          <p class="card-sub">Prazo curto combinado com dificuldade média exige prática direta após revisão rápida.</p>
+          <div class="card-title">Etapas de execução</div>
+          <div class="step">
+            <div class="step-n">1</div>
+            <div style="flex:1">
+              <strong>Revisar herança e encapsulamento</strong> <span class="tag">45 min</span>
+              <div class="card-sub" style="margin:4px 0 0">Ler resumo e montar um diagrama simples de classes.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-n">2</div>
+            <div style="flex:1">
+              <strong>Implementar exercícios de polimorfismo</strong> <span class="tag">50 min</span>
+              <div class="card-sub" style="margin:4px 0 0">Codificar 3 exemplos práticos com interfaces e sobrescrita.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-n">3</div>
+            <div style="flex:1">
+              <strong>Simular questões da avaliação</strong> <span class="tag">40 min</span>
+              <div class="card-sub" style="margin:4px 0 0">Resolver lista anterior cronometrando o tempo.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">Nova atividade</div>
+          <div class="card-sub">Quanto mais detalhes, melhor o plano gerado.</div>
+          <span class="label">Nome da atividade</span>
+          <div class="field">Ex.: Estudar programação orientada a objetos</div>
+          <span class="label">Descrição</span>
+          <div class="field" style="min-height:58px">Descreva o que precisa aprender ou realizar...</div>
+          <div class="grid-2">
+            <div><span class="label">Prazo</span><div class="field">04/12/2026</div></div>
+            <div><span class="label">Dificuldade</span><div class="field">Média ▾</div></div>
+          </div>
+          <button class="btn btn-primary">+ Cadastrar atividade</button>
+        </div>
+
+        <div class="card">
+          <div class="tags">
+            <span class="tag tag-hot">Difícil</span>
+            <span class="tag">Sem plano</span>
+          </div>
+          <div class="card-title">Lista Cálculo II</div>
+          <p class="card-sub">Resolver 15 exercícios de integrais impróprias e séries numéricas.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary">✦ Gerar plano com IA</button>
+            <button class="btn">✓ Concluir</button>
+            <button class="btn">🗑 Excluir</button>
+            <button class="btn v2-only hidden">✎ Editar (v2.0)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA 3: HISTÓRICO -->
+      <section id="page-historico" class="hidden">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Histórico de planos</h1>
+            <p class="page-sub">Consulte os planos de estudo que você já gerou.</p>
+          </div>
+        </div>
+        <div class="field">🔍 Digite parte do nome da atividade...</div>
+        <div class="card-sub">3 de 3 planejamento(s) exibido(s).</div>
+        <div class="card" style="margin-bottom:10px">
+          <strong>▾ POO em Java — 01/12/2026 14:20</strong>
+          <div style="margin-top:8px"><span class="tag">Modelo: openai/gpt-oss-20b</span></div>
+          <p class="card-sub" style="margin-top:8px">Exibição completa de prioridade, tempo estimado, análise, etapas e recomendações.</p>
+          <button class="btn btn-sm v2-only hidden" onclick="jumpAssistente()">💬 Abrir no Tutor IA (v2.0)</button>
+        </div>
+        <div class="card" style="margin-bottom:10px"><strong>▸ Redes de Computadores — 30/11/2026 19:05</strong></div>
+        <div class="card"><strong>▸ Banco de Dados SQL — 28/11/2026 10:15</strong></div>
+      </section>
+
+      <!-- PÁGINA 4 (v2.0): PLANO DETALHADO + TUTOR IA -->
+      <section id="page-assistente" class="hidden">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Plano Detalhado &amp; Tutor IA <span class="badge-wf">v2.0 Proposta</span></h1>
+            <p class="page-sub">Etapas acionáveis com checklist, critérios de conclusão e chat contextualizado.</p>
+          </div>
+          <span class="tag tag-ok">Versão 2 do plano · Ativa</span>
+        </div>
+
+        <div class="grid-split">
+          <!-- Coluna Esquerda: Etapa 2 (Plano Detalhado) -->
+          <div class="card card-wf">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="card-title">POO em Java — Plano Estruturado</div>
+              <span class="tag tag-hot">Prioridade: Alta</span>
+            </div>
+            <div class="card-sub">
+              <strong>Justificativa:</strong> Prazo em 2 dias com dificuldade Média exige foco imediato.<br/>
+              <strong>Ritmo sugerido:</strong> 45–60 min/dia · <strong>Total:</strong> 2h15
+            </div>
+            <div style="font-size:0.8rem;font-weight:700">Progresso das etapas: 1 de 3 concluídas (33%)</div>
+            <div class="progress-bar"><div class="progress-fill"></div></div>
+
+            <div class="card" style="background:var(--sf-mist);margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>[✓] 1. Fundamentos e Encapsulamento</strong>
+                <span class="tag tag-ok">Concluída · 45 min</span>
+              </div>
+              <div class="card-sub" style="margin:6px 0"><strong>Objetivo:</strong> Dominar visibilidade privada e construtores.</div>
+            </div>
+
+            <div class="card" style="background:var(--sf-mist)">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>[ ] 2. Herança e Polimorfismo na Prática</strong>
+                <span class="tag">50 min · Prática Guiada</span>
+              </div>
+              <div class="card-sub" style="margin:6px 0">
+                <strong>Objetivo:</strong> Implementar subclasses com sobrescrita de métodos e uso de interfaces.
+              </div>
+              <div class="subtask"><input type="checkbox" checked /> <span>Revisar diferença entre classe abstrata e interface (10 min)</span></div>
+              <div class="subtask"><input type="checkbox" /> <span>Codificar hierarquia Pagamento -> Pix/Cartão (25 min)</span></div>
+              <div class="subtask"><input type="checkbox" /> <span>Testar chamada polimórfica em lista (15 min)</span></div>
+              <div class="card-sub" style="margin:8px 0">
+                <strong>Como saber que terminei:</strong> Código executa tratando objetos distintos via mesma interface.<br/>
+                <strong>Recursos:</strong> Slides aula 05 · Exemplos Java Collections
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn btn-sm btn-primary">✓ Concluir etapa</button>
+                <button class="btn btn-sm">💬 Explicar etapa</button>
+                <button class="btn btn-sm">❓ Gerar 3 questões</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Coluna Direita: Etapa 3 (Chat Usuário-IA) -->
+          <div class="card card-wf">
+            <div class="card-title">Tutor IA StudyFlow</div>
+            <div class="card-sub">Conversa vinculada ao plano atual e ao seu progresso.</div>
+
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+              <button class="btn btn-sm">⏱ Só tenho 30 min hoje</button>
+              <button class="btn btn-sm">🔍 Simplificar Etapa 2</button>
+              <button class="btn btn-sm">📝 Mini-quiz</button>
+            </div>
+
+            <div class="chat-box">
+              <div class="msg msg-ai">
+                <strong>StudyFlow IA:</strong> Vi que você concluiu a Etapa 1! Quer focar nos exercícios de polimorfismo da Etapa 2 ou prefere um exemplo comentado antes?
+              </div>
+              <div class="msg msg-user">
+                Hoje só tenho 30 minutos livres. Consegue adaptar a Etapa 2 sem perder o essencial para a prova?
+              </div>
+              <div class="msg msg-ai">
+                <strong>StudyFlow IA:</strong> Claro! Reduzi a Etapa 2 para um bloco focado de 30 min (1 exemplo guiado de interface + 1 teste) e movi os exercícios extras para amanhã.
+                <div style="margin-top:8px">
+                  <button class="btn btn-sm btn-primary">✓ Aplicar replanejamento (v3)</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <div class="field" style="flex:1;margin:0">Digite uma dúvida ou peça ajuste no plano...</div>
+              <button class="btn btn-primary">Enviar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let currentVersion = 'v1';
+
+    function setVersion(version, btn) {
+      currentVersion = version;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const v2Elements = document.querySelectorAll('.v2-only');
+      v2Elements.forEach(el => el.classList.toggle('hidden', version === 'v1'));
+
+      const note = document.getElementById('wf-note');
+      if (version === 'v1') {
+        note.innerHTML = '<strong>Modo v1.0 (Atual):</strong><br/>Representação fiel dos componentes atuais de <code>app.py</code>: Painel, Atividades com geração única e Histórico.';
+        const assistenteVisible = !document.getElementById('page-assistente').classList.contains('hidden');
+        if (assistenteVisible) {
+          setPage('painel', document.querySelector('.nav-btn'));
+        }
+      } else {
+        note.innerHTML = '<strong>Modo v2.0 (Etapas 2 e 3):</strong><br/>Simula planos mais detalhados (checklist, objetivo, critério) e chat interativo com replanejamento.';
+      }
+    }
+
+    function setPage(pageId, btn) {
+      ['painel', 'atividades', 'historico', 'assistente'].forEach(id => {
+        document.getElementById('page-' + id).classList.toggle('hidden', id !== pageId);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function jumpAtividades() {
+      const btns = document.querySelectorAll('.nav-btn');
+      setPage('atividades', btns[1]);
+    }
+
+    function jumpAssistente() {
+      const btns = document.querySelectorAll('.nav-btn');
+      setPage('assistente', btns[3]);
+    }
+  </script>
+</body>
+</html>

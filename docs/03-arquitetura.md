@@ -1,0 +1,181 @@
+# Documento de Arquitetura — StudyFlow
+
+**Versão do Documento:** 1.0  
+**Data:** 01/12/2026  
+**Escopo:** Arquitetura Atual (`v1.0`) e Diretrizes Evolutivas (`v2.0`)  
+
+---
+
+## 1. Visão Arquitetural
+
+O **StudyFlow** adota uma arquitetura **monolítica modular em 3 camadas**, executada em processo único Python com interface reativa via **Streamlit**, persistência embarcada em **SQLite** e integração com provedores de **LLM compatíveis com a API OpenAI** (Groq por padrão), instrumentada opcionalmente pelo **Langfuse**.
+
+Essa escolha prioriza simplicidade operacional, zero infraestrutura externa obrigatória de banco de dados e separação clara de responsabilidades entre apresentação, persistência e inteligência artificial.
+
+```mermaid
+flowchart LR
+    User["Estudante (Navegador)"] -->|HTTP / WebSocket| App["Camada de Apresentação<br/>app.py (Streamlit + CSS/SVG)"]
+    App -->|Chamadas de domínio| DB["Camada de Persistência<br/>db.py (SQLite + Migrações)"]
+    App -->|Orquestração de IA| AI["Camada de Inteligência<br/>ai.py (Pydantic + Prompts)"]
+    DB -->|SQL parametrizado| SQLite[("studyflow.db")]
+    AI -->|HTTPS / Chat Completions| LLM["Provedor LLM<br/>(Groq API / OpenAI-compatível)"]
+    AI -.->|Telemetria opcional| LF["Langfuse<br/>(Traces, Tokens, Latência)"]
+```
+
+---
+
+## 2. Stack Tecnológica
+
+| Camada | Tecnologia | Papel na Arquitetura |
+|---|---|---|
+| **Runtime** | Python 3.12 | Linguagem base da aplicação e tipagem estática com `from __future__ import annotations`. |
+| **Frontend / App Server** | Streamlit | Renderização reativa das páginas (`Painel`, `Atividades`, `Histórico`), gerenciamento de estado (`st.session_state`) e formulários. |
+| **Estilização** | CSS3 + SVG inline + Google Fonts | Design System customizado (`Plus Jakarta Sans`, paleta mineral `#1f2e2e` / `#75a3a3` / `#e0ebeb` / `#f0f5f5`) e gráficos puros em CSS (`conic-gradient`, barras flexbox). |
+| **Persistência** | SQLite3 (`sqlite3` stdlib) | Armazenamento relacional local com integridade referencial (`PRAGMA foreign_keys = ON`) e migração incremental automática. |
+| **Validação e Contratos** | Pydantic (`BaseModel`, `Field`) | Definição e validação estrita do schema JSON retornado pela IA (`Plano`, `Etapa`). |
+| **Cliente LLM** | `openai` SDK | Comunicação padronizada com Groq (`https://api.groq.com/openai/v1`) ou outro provedor OpenAI-compatível. |
+| **Observabilidade** | Langfuse (`langfuse.openai`) | Wrapper *drop-in* para rastrear prompts, respostas, latência e metadados (`atividade_id`, `dificuldade`). |
+| **Configuração** | `python-dotenv` + `.streamlit/config.toml` | Carregamento de variáveis sensíveis (`.env`) e tema fixo da interface. |
+
+---
+
+## 3. Fluxo de Execução e Sequência da Geração de Plano
+
+A interação principal de geração de plano na versão atual (`v1.0`) segue o fluxo abaixo:
+
+```mermaid
+sequenceDiagram
+    actor U as Estudante
+    participant UI as app.py (Streamlit)
+    participant DB as db.py (SQLite)
+    participant AI as ai.py (Orquestrador)
+    participant LLM as Groq API
+    participant LF as Langfuse
+
+    U->>UI: Clica em "Gerar plano com IA"
+    UI->>DB: atividade_tem_plano(atividade_id)
+    DB-->>UI: False
+    UI->>AI: gerar_plano(atividade)
+    AI->>AI: Calcula dias até prazo e monta mensagens
+    loop Até MAX_TENTATIVAS (2)
+        AI->>LLM: chat.completions.create(response_format=json_schema)
+        alt Modelo não suporta json_schema
+            LLM-->>AI: BadRequestError
+            AI->>LLM: Fallback response_format=json_object
+        end
+        LLM-->>AI: Resposta JSON
+        AI->>AI: Plano.model_validate(json)
+    end
+    AI-->>LF: flush() (se LANGFUSE_ATIVO)
+    AI-->>UI: (Plano, LLM_MODEL)
+    UI->>DB: salvar_plano(atividade_id, json, modelo)
+    DB-->>UI: plano_id
+    UI->>UI: Salva plano_atual em session_state + st.rerun()
+    UI-->>U: Exibe plano no topo da página Atividades
+```
+
+---
+
+## 4. Arquitetura de Dados (Modelo Entidade-Relacionamento)
+
+### 4.1 Modelo Atual (`v1.0`)
+
+Atualmente o banco `studyflow.db` contém duas tabelas principais gerenciadas por `db.inicializar()` e `_migrar()`:
+
+```mermaid
+erDiagram
+    ATIVIDADES ||--o{ PLANOS : "possui"
+    ATIVIDADES {
+        INTEGER id PK
+        TEXT nome "NOT NULL (3..80 chars)"
+        TEXT descricao "NOT NULL (10..1000 chars)"
+        TEXT prazo "NOT NULL (YYYY-MM-DD)"
+        TEXT dificuldade "CHECK (Fácil|Média|Difícil)"
+        TEXT criada_em "DEFAULT datetime localtime"
+        TEXT concluida_em "NULL ou timestamp"
+    }
+    PLANOS {
+        INTEGER id PK
+        INTEGER atividade_id FK "ON DELETE CASCADE"
+        TEXT conteudo "JSON serializado do Plano"
+        TEXT modelo "Identificador do LLM"
+        TEXT criado_em "DEFAULT datetime localtime"
+    }
+```
+
+> **Nota arquitetural:** Embora o schema relacional permita `1:N` entre `atividades` e `planos`, a regra atual da interface (`app.py` + `db.atividade_tem_plano`) restringe a criação a 1 plano por atividade na `v1.0`. Isso já deixa o banco pronto para **versionamento de planos** na `v2.0`.
+
+### 4.2 Evolução do Modelo de Dados (`v2.0` — Etapas 2 e 3)
+
+Para suportar **detalhamento interativo por etapa** (Etapa 2) e **conversação usuário–IA** (Etapa 3) sem quebrar compatibilidade com planos antigos da `v1.0`, a evolução recomendada é:
+
+```mermaid
+erDiagram
+    ATIVIDADES ||--o{ PLANOS : "gera versões"
+    ATIVIDADES ||--o{ MENSAGENS_CHAT : "possui histórico"
+    PLANOS ||--o{ PROGRESSO_ETAPAS : "acompanha"
+    ATIVIDADES {
+        INTEGER id PK
+        TEXT nome
+        TEXT descricao
+        TEXT prazo
+        TEXT dificuldade
+        TEXT criada_em
+        TEXT concluida_em
+    }
+    PLANOS {
+        INTEGER id PK
+        INTEGER atividade_id FK
+        INTEGER versao "DEFAULT 1"
+        TEXT conteudo "JSON v1 ou v2"
+        TEXT modelo
+        INTEGER ativo "1 = plano vigente"
+        TEXT criado_em
+    }
+    PROGRESSO_ETAPAS {
+        INTEGER id PK
+        INTEGER plano_id FK "ON DELETE CASCADE"
+        INTEGER indice_etapa "1..N"
+        TEXT subtarefas_concluidas "JSON array de índices"
+        INTEGER concluida "0 ou 1"
+        TEXT atualizada_em
+    }
+    MENSAGENS_CHAT {
+        INTEGER id PK
+        INTEGER atividade_id FK "ON DELETE CASCADE"
+        INTEGER plano_id FK "Opcional (ON DELETE SET NULL)"
+        TEXT papel "user | assistant"
+        TEXT conteudo
+        TEXT tipo_interacao "duvida | ajuste | explicacao"
+        TEXT criado_em
+    }
+```
+
+---
+
+## 5. Observabilidade, Segurança e Resiliência
+
+### 5.1 Observabilidade (Langfuse)
+- Ativada dinamicamente quando `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY` estão presentes no ambiente.
+- Utiliza `langfuse.openai.OpenAI` como substituto transparente do cliente oficial.
+- Envia `name="studyflow-gerar-plano"` e `metadata={"atividade_id", "dificuldade"}`.
+- Executa `get_client().flush()` dentro de bloco `finally` com captura silenciosa de exceção para garantir que indisponibilidade da telemetria nunca derrube o fluxo principal.
+- **Evolução v2.0:** Adicionar traces específicos para chat (`studyflow-chat-tutor`) e replanejamento (`studyflow-replanejar`), agrupando interações por `session_id = f"atividade-{id}"`.
+
+### 5.2 Segurança
+- **Credenciais:** Isoladas em `.env` (`.gitignore`), nunca versionadas.
+- **Prevenção de XSS:** Todo conteúdo textual vindo do usuário ou do LLM inserido em HTML customizado (`st.markdown(..., unsafe_allow_html=True)`) é sanitizado pela função `h(texto)` usando `html.escape`.
+- **Prevenção de SQL Injection:** 100% das operações em `db.py` utilizam placeholders `?`.
+- **Validação de Entrada e Saída:** Regras de tamanho/data aplicadas na UI (`app.py`) e na camada de dados (`db.py`); saída do LLM validada por `Pydantic`.
+
+### 5.3 Resiliência de Integração com IA
+- Tratamento explícito de erros da SDK OpenAI (`AuthenticationError`, `RateLimitError`, `APIConnectionError`, `APIError`), traduzidos em `ErroIA` com mensagens amigáveis ao usuário.
+- Retry automático com feedback corretivo caso o LLM retorne JSON malformado ou fora do schema Pydantic (`MAX_TENTATIVAS = 2`).
+- Fallback automático de `json_schema` para `json_object` em modelos que não suportam *Structured Outputs* estritos.
+
+---
+
+## 6. Estratégia de Evolução e Implantação
+
+1. **Curto Prazo (Local / Acadêmico — Etapas 2 e 3):** Manter SQLite com migrações incrementais em `_migrar()`, preservando compatibilidade retroativa com planos JSON já gravados no formato `v1.0`.
+2. **Médio Prazo (Deploy Web Compartilhado):** Publicação em Streamlit Community Cloud ou container Docker (`uvicorn`/Streamlit), migrando SQLite local para PostgreSQL (Supabase/Neon) e adicionando camada de autenticação por usuário (`user_id` nas tabelas `atividades` e `mensagens_chat`).

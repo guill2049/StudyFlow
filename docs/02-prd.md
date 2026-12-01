@@ -1,0 +1,99 @@
+# PRD — Documento de Requisitos do Produto (Product Requirements Document)
+
+**Versão do Documento:** 1.0  
+**Data:** 01/12/2026  
+**Produto:** StudyFlow  
+**Status:** v1.0 em produção local | v2.0 planejada (Etapas 2 e 3)  
+
+---
+
+## 1. Visão Geral e Objetivos do Produto
+
+O **StudyFlow** é uma aplicação web de organização acadêmica assistida por inteligência artificial. Seu propósito é ajudar estudantes a transformar atividades acadêmicas (provas, trabalhos, leituras e projetos) em planos de estudo práticos, com controle de prazos, acompanhamento de conclusão e histórico persistente.
+
+### 1.1 Objetivos de Negócio e Produto
+1. **Reduzir o atrito inicial de estudo** gerando roteiros estruturados em segundos a partir de poucos dados da atividade.
+2. **Aumentar a previsibilidade de entregas** por meio de indicadores visuais de prazo, prioridade e tempo estimado.
+3. **Evoluir da geração estática (v1.0) para planejamento detalhado e conversacional (v2.0)**, permitindo que o plano seja acompanhado etapa a etapa e ajustado em diálogo com a IA.
+
+---
+
+## 2. Escopo do Produto: Estado Atual (v1.0) vs. Evolução (v2.0)
+
+| Módulo / Capacidade | Estado Atual (`v1.0` implementado) | Evolução Planejada (`v2.0` — Etapas 2 e 3) |
+|---|---|---|
+| **Gestão de Atividades** | Cadastro com nome, descrição, prazo e dificuldade (`Fácil`, `Média`, `Difícil`), listagem ordenada, conclusão/reabertura e exclusão com confirmação em cascata. | Edição de atividades existentes, filtros por status/dificuldade e contexto adicional opcional (tempo disponível/dia). |
+| **Geração de Planos com IA** | Plano único por atividade via API compatível com OpenAI (Groq padrão) e validação Pydantic (`analise`, `prioridade`, `etapas`, `recomendacoes`). | Planos enriquecidos com objetivo da etapa, subtarefas acionáveis/checklist, entregável esperado, materiais/estratégia de estudo e explicação clara da priorização. |
+| **Acompanhamento de Execução** | Conclusão no nível da atividade inteira (`concluida_em`). | Progresso granular por etapa do plano (marcar etapas concluídas, barra de progresso do plano). |
+| **Interação Usuário–IA** | Chamada única (*one-shot*) sem refinamento nem diálogo posterior. | Chat contextualizado vinculado à atividade e ao plano, ações rápidas de ajuste (ex.: encurtar tempo, detalhar etapa, gerar exercícios/resumo) e replanejamento versionado. |
+| **Dashboard e Histórico** | KPIs (`Concluídas`, `Planos gerados`, `Prazos em 7 dias`, `Tempo planejado`), top 3 prazos, rosca de cobertura, barras dos últimos 7 dias, agenda e histórico com busca. | Indicadores de progresso das etapas e acesso rápido do Painel/Histórico para retomar a conversa com a IA. |
+
+---
+
+## 3. Requisitos Funcionais (RF)
+
+### 3.1 Requisitos Implementados (`v1.0`)
+
+Os códigos `RF01`, `RF02`, `RF05` e `RF06` preservam a rastreabilidade já adotada nos comentários do módulo `db.py`.
+
+| ID | Requisito | Descrição Detalhada | Referência no Código |
+|---|---|---|---|
+| **RF01** | Cadastro de Atividade | Permitir cadastrar atividade com `nome` (3–80 chars), `descricao` (10–1000 chars), `prazo` (ISO `YYYY-MM-DD`, não anterior a hoje) e `dificuldade` (`Fácil`, `Média`, `Difícil`). | `db.criar_atividade`, `app.pagina_atividades` |
+| **RF02** | Listagem, Conclusão e Exclusão de Atividades | Listar atividades ordenando pendentes por prazo crescente; permitir concluir (`concluida_em`), reabrir e excluir atividade após confirmação explícita do usuário. | `db.listar_atividades`, `db.concluir_atividade`, `db.reabrir_atividade`, `db.excluir_atividade` |
+| **RF03** | Dashboard Acadêmico (Painel) | Exibir indicadores (`Concluídas`, `Planos gerados`, `Prazos em 7 dias`, `Tempo planejado`), cards dos 3 prazos mais próximos, gráfico de cobertura de planejamento, gráfico semanal de planos gerados e agenda futura. | `app.pagina_painel` |
+| **RF04** | Geração de Plano com IA | Enviar dados da atividade + situação do prazo para LLM (Groq/OpenAI-compatible) e validar JSON estruturado via Pydantic (`Plano` com 3–8 `Etapa`s e 2–4 recomendações, `tempo_total_min` calculado). | `ai.gerar_plano` |
+| **RF05** | Persistência e Unicidade Inicial de Planos | Salvar plano serializado em JSON associado a `atividade_id` com modelo utilizado e timestamp; impedir geração duplicada quando a atividade já possui plano ou está concluída. | `db.salvar_plano`, `db.atividade_tem_plano` |
+| **RF06** | Histórico e Consulta de Planos | Listar planos gerados com filtro textual por nome da atividade, exibindo modelo utilizado, data/hora e detalhamento completo do plano em expanders. | `db.listar_planos`, `app.pagina_historico` |
+
+### 3.2 Requisitos Planejados — Etapa 2: Detalhamento e Clareza dos Planos (`v2.0`)
+
+| ID | Requisito | Descrição Detalhada |
+|---|---|---|
+| **RF07** | Plano Estruturado Detalhado | Enriquecer o schema `Plano` e `Etapa` com: justificativa da prioridade, objetivo de aprendizagem por etapa, checklist de sub-ações práticas (2–4 itens), método/técnica sugerida (ex.: Pomodoro, Feynman, prática ativa), critério de conclusão ("como saber que terminei") e recursos/palavras-chave sugeridos para estudo. |
+| **RF08** | Progresso Interativo por Etapa | Permitir que o estudante marque e desmarque cada etapa/subtarefa do plano como concluída diretamente na interface, refletindo o percentual de avanço da atividade. |
+| **RF09** | Visualização Clara e Acionável do Plano | Apresentar resumo executivo no topo (tempo total, nº de etapas, carga sugerida por dia até o prazo) e layout hierárquico limpo para leitura rápida durante o estudo. |
+| **RF10** | Edição de Atividade | Permitir editar nome, descrição, prazo e dificuldade de uma atividade cadastrada sem precisar excluí-la. |
+
+### 3.3 Requisitos Planejados — Etapa 3: Maior Interação Usuário–IA (`v2.0`)
+
+| ID | Requisito | Descrição Detalhada |
+|---|---|---|
+| **RF11** | Chat Contextualizado por Atividade/Plano | Disponibilizar interface de chat vinculada à atividade selecionada, onde a IA conhece a atividade, o plano vigente e o progresso atual para responder dúvidas de conteúdo ou estratégia. |
+| **RF12** | Refinamento e Replanejamento Assistido | Permitir ao usuário solicitar ajustes no plano em linguagem natural ou por botões rápidos (ex.: *"Tenho só 1h hoje"*, *"Detalhar etapa 2"*, *"Deixar mais prático"*), gerando uma nova versão do plano com confirmação/substituição ou histórico de versões. |
+| **RF13** | Ações Rápidas de Apoio ao Estudo | Oferecer botões contextuais por etapa para pedir à IA explicação simplificada, checklist de revisão ou questões de verificação sobre aquela etapa. |
+| **RF14** | Persistência de Histórico Conversacional | Armazenar as mensagens entre usuário e IA por atividade/plano no SQLite, permitindo retomar a conversa em sessões futuras. |
+
+---
+
+## 4. Requisitos Não-Funcionais (RNF)
+
+| ID | Categoria | Requisito |
+|---|---|---|
+| **RNF01** | **Confiabilidade da IA** | Toda resposta estruturada de plano deve ser validada com Pydantic antes de ser exibida ou salva, com mecanismo de nova tentativa (`MAX_TENTATIVAS = 2`) e fallback entre `json_schema` e `json_object`. |
+| **RNF02** | **Segurança e Privacidade** | Segredos (`LLM_API_KEY`, chaves Langfuse) devem residir apenas em `.env` (ignorado pelo Git). Todo texto do usuário e da IA renderizado em HTML customizado deve passar por escape (`html.escape`). Consultas SQL devem ser sempre parametrizadas. |
+| **RNF03** | **Integridade Referencial** | O banco SQLite deve operar com `PRAGMA foreign_keys = ON` e exclusão em cascata (`ON DELETE CASCADE`) para planos (e futuramente mensagens de chat) ao remover uma atividade. |
+| **RNF04** | **Observabilidade** | Chamadas de LLM devem ser rastreadas automaticamente no Langfuse quando as chaves estiverem configuradas, sem que falhas de telemetria interrompam a aplicação. |
+| **RNF05** | **Usabilidade e Responsividade** | Interface limpa com paleta consistente independentemente do tema claro/escuro do navegador, feedback claro de erro/sucesso e adaptação para telas menores (`@media (max-width: 768px)`). |
+| **RNF06** | **Desempenho** | Carregamento local das páginas em < 300 ms e timeout máximo configurado de 60s para chamadas à API de IA, com indicador visual (`st.spinner`). |
+| **RNF07** | **Portabilidade** | Aplicação autocontida em Python + SQLite, executável via `streamlit run app.py` em Linux, Windows e macOS. |
+
+---
+
+## 5. Regras de Negócio (RN)
+
+- **RN01 — Validação de Cadastro:** Nome entre 3 e 80 caracteres; descrição entre 10 e 1000 caracteres; prazo não pode ser anterior à data corrente no momento da criação; dificuldade restrita a `Fácil`, `Média` ou `Difícil`.
+- **RN02 — Cálculo Determinístico de Tempo:** O tempo total do plano (`tempo_total_min`) deve ser calculado pela soma exata de `tempo_estimado_min` das etapas no código da aplicação, nunca confiado diretamente ao texto livre do modelo.
+- **RN03 — Coerência Temporal:** Cada etapa deve possuir duração mínima de 5 minutos (`ge=5`), e o plano deve conter entre 3 e 8 etapas e 2 a 4 recomendações.
+- **RN04 — Bloqueio de Duplicidade (v1.0) e Versionamento (v2.0):** Na v1.0, atividades concluídas ou que já possuem plano têm o botão de geração desabilitado. Na v2.0, novas gerações serão permitidas apenas via fluxo explícito de *Replanejamento*, mantendo rastreabilidade de versão.
+- **RN05 — Exclusão em Cascata com Confirmação:** Excluir uma atividade exige confirmação explícita em dois cliques e remove permanentemente seus planos e interações associadas.
+- **RN06 — Isolamento de Concluídas no Painel:** Atividades concluídas não aparecem nos cards de urgência nem na agenda de próximos prazos, mas permanecem contabilizadas nos indicadores totais e no histórico.
+
+---
+
+## 6. Histórias de Usuário Principais
+
+1. **Como estudante**, quero cadastrar uma atividade com prazo e dificuldade para centralizar minhas entregas em um só lugar (`RF01`).
+2. **Como estudante**, quero gerar automaticamente um plano de estudo dividido em etapas com tempo estimado para saber exatamente por onde começar (`RF04`).
+3. **Como estudante (Etapa 2)**, quero ver subtarefas claras, técnica recomendada e critério de conclusão em cada etapa, além de marcar o que já finalizei (`RF07`, `RF08`).
+4. **Como estudante (Etapa 3)**, quero conversar com a IA sobre meu plano para tirar dúvidas, pedir exemplos ou adaptar o cronograma quando meu tempo disponível mudar (`RF11`, `RF12`).
+5. **Como estudante**, quero visualizar um painel com meus prazos mais urgentes e cobertura de planejamento para evitar atrasos (`RF03`).
