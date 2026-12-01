@@ -45,7 +45,7 @@ flowchart LR
 
 ## 3. Fluxo de Execução e Sequência da Geração de Plano
 
-A interação principal de geração de plano na versão atual (`v1.0`) segue o fluxo abaixo:
+A interação principal de geração de plano na versão atual coleta preferências opcionais após o cadastro e antes da chamada ao LLM:
 
 ```mermaid
 sequenceDiagram
@@ -56,11 +56,13 @@ sequenceDiagram
     participant LLM as Groq API
     participant LF as Langfuse
 
-    U->>UI: Clica em "Gerar plano com IA"
+    U->>UI: Cadastra atividade
+    UI-->>U: Pergunta preferências (opcional)
+    U->>UI: Responde ou escolhe pular
     UI->>DB: atividade_tem_plano(atividade_id)
     DB-->>UI: False
-    UI->>AI: gerar_plano(atividade)
-    AI->>AI: Calcula dias até prazo e monta mensagens
+    UI->>AI: gerar_plano(atividade, preferencias)
+AI->>AI: Calcula dias até prazo e monta mensagens com preferências
     loop Até MAX_TENTATIVAS (2)
         AI->>LLM: chat.completions.create(response_format=json_schema)
         alt Modelo não suporta json_schema
