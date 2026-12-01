@@ -9,7 +9,7 @@ Este documento registra as etapas já realizadas e organiza as próximas evoluç
 
 ## 1. Objetivo e premissas
 
-Consolidar a versão local atual e evoluir primeiro a clareza e o acompanhamento dos planos; depois, adicionar interação conversacional. A implementação atual já cobre cadastro e gestão de atividades, geração única de planos com GenAI, dashboard, histórico e persistência SQLite.
+Consolidar a versão local atual e evoluir o acompanhamento dos planos e a interação conversacional. A implementação atual cobre cadastro e gestão de atividades, geração detalhada de planos com GenAI, coleta opcional de preferências antes da geração, dashboard, histórico e persistência SQLite.
 
 Premissas para discussão:
 
@@ -39,7 +39,7 @@ As datas de planejamento, organização e desenvolvimento não foram lembradas/r
 
 **Atividades:**
 
-1. Revisar RF07–RF14 e os wireframes da Etapa 2 e da Etapa 3.
+1. Revisar RF08, RF10–RF14 e os wireframes das evoluções pendentes (RF07 e RF09 já implementados).
 2. Escolher quais itens entram na primeira entrega e registrar critérios de aceite.
 3. Definir estimativas e datas para as próximas entregas.
 4. Confirmar o comportamento esperado quando Langfuse estiver ausente ou indisponível.
@@ -59,9 +59,9 @@ As datas de planejamento, organização e desenvolvimento não foram lembradas/r
 
 **Critério de conclusão:** fluxo de geração e modo degradado documentados, com erros e validação observáveis sem exposição indevida de dados.
 
-### Fase 2 — Progresso dos planos (pendente; detalhamento inicial concluído)
+### Fase 2 — Progresso dos planos (pendente; detalhamento concluído)
 
-**Objetivo:** tornar cada plano mais acionável e permitir acompanhar sua execução.
+**Objetivo:** permitir acompanhar a execução de cada etapa e subtarefa. O detalhamento e a visualização clara dos planos já foram implementados.
 
 **Atividades:**
 
