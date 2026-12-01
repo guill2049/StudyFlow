@@ -37,6 +37,14 @@ Essa sequência é um resumo do histórico versionado, não uma descrição comp
 | HTML, CSS e SVG inline | Personalização visual da interface. |
 | Git | Histórico de alterações e documentação das etapas versionadas. |
 
+### Ferramentas de IA utilizadas pela equipe
+
+O responsável informou que foram utilizadas **Claude**, **Antigravity** e **Codex** com os seguintes papéis:
+
+- **Claude:** montagem do projeto, desde o planejamento até a primeira versão utilizada.
+- **Antigravity:** análise e documentação.
+- **Codex:** ajustes gerais.
+
 As dependências Python constam em `requirements.txt`; os valores padrão e nomes de configuração podem ser consultados em `.env.example`. O arquivo de exemplo não contém as credenciais privadas da equipe.
 
 ## 4. Estratégia GenAI e prompt atual
@@ -65,15 +73,10 @@ O texto acima resume o prompt que está no código; não é um registro de todos
 - Chaves de API devem ficar em `.env`, nunca em commits ou neste documento.
 - Langfuse é opcional. Não incluir neste documento chaves, conteúdo de atividades reais ou dados pessoais.
 
-## 6. Informações a confirmar com a equipe
+### 6. Temas das conversas com a IA
 
-O repositório não permite identificar com segurança os itens abaixo. A equipe pode completar esta seção durante a discussão:
-
-- Ferramentas de IA generativa usadas para ideação, programação, revisão ou documentação, incluindo nomes e versões dos modelos quando conhecidos.
-- Prompts completos usados fora de `ai.py`, com objetivo, ferramenta e resultado relevante.
-- Participantes e responsabilidades em cada etapa, reuniões e decisões que não foram registradas em commits.
-- Quais componentes foram escritos manualmente, gerados com assistência de IA ou adaptados de outras fontes.
-- Se a integração Langfuse foi exercitada com credenciais válidas e quais métricas/traces foram observados.
-- Critérios usados pela equipe para revisar e aceitar sugestões de IA.
-
-Não é necessário incluir conversas completas ou segredos. Registre apenas exemplos representativos, decisões e evidências úteis para explicar o processo.
+1. Planejamento do projeto.
+2. Definição do problema que o StudyFlow busca resolver.
+3. Desenho da ideia e definição do escopo inicial.
+4. Início do desenvolvimento.
+5. Ajustes na aplicação e implementação da documentação.
