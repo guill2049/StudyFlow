@@ -38,13 +38,20 @@ class ErroIA(Exception):
 
 class Etapa(BaseModel):
     titulo: str
+    objetivo: str
     descricao: str
+    subtarefas: list[str] = Field(min_length=2, max_length=4)
+    metodo_sugerido: str
+    criterio_conclusao: str
+    recursos_sugeridos: list[str] = Field(min_length=2, max_length=5)
     tempo_estimado_min: int = Field(ge=5, description="Tempo da etapa em minutos")
 
 
 class Plano(BaseModel):
     analise: str
     prioridade: Literal["Baixa", "Média", "Alta"]
+    justificativa_prioridade: str
+    carga_diaria_sugerida: str
     etapas: list[Etapa] = Field(min_length=3, max_length=8)
     recomendacoes: list[str] = Field(min_length=2, max_length=4)
 
@@ -61,8 +68,19 @@ Responda SOMENTE com um objeto JSON válido, sem texto fora dele, neste formato:
 {
   "analise": "resumo do que a atividade exige e dos principais riscos",
   "prioridade": "Baixa" | "Média" | "Alta",
+  "justificativa_prioridade": "motivo objetivo considerando prazo e dificuldade",
+  "carga_diaria_sugerida": "ritmo sugerido considerando o prazo disponível",
   "etapas": [
-    {"titulo": "...", "descricao": "...", "tempo_estimado_min": 45}
+    {
+      "titulo": "...",
+      "objetivo": "resultado de aprendizagem esperado",
+      "descricao": "passo a passo concreto para executar a etapa",
+      "subtarefas": ["ação prática 1", "ação prática 2"],
+      "metodo_sugerido": "técnica adequada à atividade",
+      "criterio_conclusao": "evidência observável de que terminou",
+      "recursos_sugeridos": ["termo para buscar", "tipo de material ou seção a consultar"],
+      "tempo_estimado_min": 45
+    }
   ],
   "recomendacoes": ["...", "..."]
 }
@@ -71,6 +89,9 @@ Regras:
 - Escreva em português do Brasil.
 - Defina a prioridade combinando prazo restante e dificuldade.
 - Use entre 3 e 8 etapas, em ordem de execução, cada uma concluível em uma sessão.
+- Em cada etapa, indique o objetivo, um passo a passo específico, 2 a 4 subtarefas práticas, um método, um critério verificável de conclusão e 2 a 5 recursos ou termos de busca úteis.
+- Para indicar onde estudar, prefira conceitos, capítulos/seções quando fornecidos pelo estudante, documentação oficial conhecida e termos de busca específicos. Não invente URLs, títulos de livros, capítulos ou páginas; quando não souber uma referência exata, diga o que pesquisar e que tipo de fonte procurar.
+- Evite instruções vagas como "estude o assunto". Transforme a descrição da atividade em ações observáveis e progressivas.
 - Os tempos devem ser em minutos e coerentes com a dificuldade e o prazo.
 - Se o prazo for curto, reduza o escopo das etapas em vez de ignorar o prazo.
 - Dê de 2 a 4 recomendações objetivas."""

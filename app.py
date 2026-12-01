@@ -242,6 +242,10 @@ h1, h2, h3, h4 { color: var(--sf-ink); letter-spacing: -0.02em; }
 .sf-step-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sf-step-title { font-weight: 700; color: var(--sf-ink); }
 .sf-step-body p { color: var(--sf-muted); font-size: 0.9rem; line-height: 1.55; margin: 4px 0 0; }
+.sf-step-detail { margin-top: 10px; }
+.sf-step-detail b { color: var(--sf-ink); font-size: 0.86rem; }
+.sf-step-detail ul { margin: 4px 0 0; padding-left: 20px; color: var(--sf-muted); font-size: 0.88rem; line-height: 1.55; }
+.sf-step-detail li { padding: 2px 0; }
 .sf-rec { display: flex; gap: 10px; padding: 7px 0; color: var(--sf-ink); font-size: 0.93rem; line-height: 1.5; }
 .sf-rec i { color: var(--sf-ok); display: inline-flex; padding-top: 3px; }
 
@@ -535,6 +539,9 @@ def exibir_plano(plano: dict):
 
     tempo_total = sum(e["tempo_estimado_min"] for e in plano["etapas"])
 
+    def lista_itens(itens):
+        return "".join(f"<li>{h(item)}</li>" for item in itens or [])
+
     col1, col2 = st.columns(2)
 
     with col1:
@@ -554,6 +561,15 @@ def exibir_plano(plano: dict):
     render('<div class="sf-card-title" style="margin-top:18px">Análise da atividade</div>')
     render(f'<div class="sf-analysis">{h(plano["analise"])}</div>')
 
+    justificativa = plano.get("justificativa_prioridade")
+    carga = plano.get("carga_diaria_sugerida")
+    if justificativa:
+        render('<div class="sf-step-detail"><b>Por que esta prioridade?</b><p>'
+               f'{h(justificativa)}</p></div>')
+    if carga:
+        render('<div class="sf-step-detail"><b>Ritmo sugerido</b><p>'
+               f'{h(carga)}</p></div>')
+
     render('<div class="sf-card-title" style="margin-top:22px">Etapas de execução</div>')
     etapas = "".join(
         f"""
@@ -565,6 +581,11 @@ def exibir_plano(plano: dict):
                     {tag(f"{etapa['tempo_estimado_min']} min", icone="clock")}
                 </div>
                 <p>{h(etapa["descricao"])}</p>
+                {f'<div class="sf-step-detail"><b>Objetivo</b><p>{h(etapa["objetivo"])}</p></div>' if etapa.get("objetivo") else ''}
+                {f'<div class="sf-step-detail"><b>Como fazer</b><ul>{lista_itens(etapa.get("subtarefas"))}</ul></div>' if etapa.get("subtarefas") else ''}
+                {f'<div class="sf-step-detail"><b>Método sugerido</b><p>{h(etapa["metodo_sugerido"])}</p></div>' if etapa.get("metodo_sugerido") else ''}
+                {f'<div class="sf-step-detail"><b>Onde encontrar o conteúdo</b><ul>{lista_itens(etapa.get("recursos_sugeridos"))}</ul></div>' if etapa.get("recursos_sugeridos") else ''}
+                {f'<div class="sf-step-detail"><b>Considere concluída quando</b><p>{h(etapa["criterio_conclusao"])}</p></div>' if etapa.get("criterio_conclusao") else ''}
             </div>
         </div>
         """
