@@ -1,5 +1,7 @@
 # Documento de Arquitetura — StudyFlow
 
+Este documento descreve **como os componentes técnicos se organizam e se comunicam**, incluindo dados, integrações, segurança e implantação. Os requisitos e comportamentos esperados do produto estão no [PRD](./02-prd.md), e os contratos e detalhes internos dos módulos estão no [SDD](./04-sdd.md).
+
 **Versão do Documento:** 1.0  
 **Data:** 01/12/2026  
 **Escopo:** Arquitetura Atual (`v1.0`) e Diretrizes Evolutivas (`v2.0`)  
@@ -9,6 +11,8 @@
 ## 1. Visão Arquitetural
 
 O **StudyFlow** adota uma arquitetura **monolítica modular em 3 camadas**, executada em processo único Python com interface reativa via **Streamlit**, persistência embarcada em **SQLite** e integração com provedores de **LLM compatíveis com a API OpenAI** (Groq por padrão), instrumentada opcionalmente pelo **Langfuse**.
+
+A capacidade de IA escolhida é **GenAI**: um LLM gera texto novo (o plano de estudo) a partir dos dados da atividade e de um prompt. Classificação não é usada para gerar o plano. Validações de campos, regras de prioridade e cálculos determinísticos são responsabilidades complementares da aplicação.
 
 Essa escolha prioriza simplicidade operacional, zero infraestrutura externa obrigatória de banco de dados e separação clara de responsabilidades entre apresentação, persistência e inteligência artificial.
 
@@ -34,7 +38,7 @@ flowchart LR
 | **Persistência** | SQLite3 (`sqlite3` stdlib) | Armazenamento relacional local com integridade referencial (`PRAGMA foreign_keys = ON`) e migração incremental automática. |
 | **Validação e Contratos** | Pydantic (`BaseModel`, `Field`) | Definição e validação estrita do schema JSON retornado pela IA (`Plano`, `Etapa`). |
 | **Cliente LLM** | `openai` SDK | Comunicação padronizada com Groq (`https://api.groq.com/openai/v1`) ou outro provedor OpenAI-compatível. |
-| **Observabilidade** | Langfuse (`langfuse.openai`) | Wrapper *drop-in* para rastrear prompts, respostas, latência e metadados (`atividade_id`, `dificuldade`). |
+| **Observabilidade** | Langfuse (`langfuse.openai`) | Cliente instrumentado quando as chaves pública e secreta estão configuradas; a chamada recebe nome e metadados (`atividade_id`, `dificuldade`), e a aplicação tenta descarregar os eventos ao final. |
 | **Configuração** | `python-dotenv` + `.streamlit/config.toml` | Carregamento de variáveis sensíveis (`.env`) e tema fixo da interface. |
 
 ---
@@ -157,9 +161,9 @@ erDiagram
 
 ### 5.1 Observabilidade (Langfuse)
 - Ativada dinamicamente quando `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY` estão presentes no ambiente.
-- Utiliza `langfuse.openai.OpenAI` como substituto transparente do cliente oficial.
+- Utiliza `langfuse.openai.OpenAI` como substituto do cliente oficial quando a configuração está ativa; sem as chaves, utiliza `openai.OpenAI` diretamente.
 - Envia `name="studyflow-gerar-plano"` e `metadata={"atividade_id", "dificuldade"}`.
-- Executa `get_client().flush()` dentro de bloco `finally` com captura silenciosa de exceção para garantir que indisponibilidade da telemetria nunca derrube o fluxo principal.
+- Executa `get_client().flush()` dentro de bloco `finally`; exceções durante esse descarregamento são capturadas e ignoradas. Isso protege contra falha no `flush`, mas não comprova que qualquer falha da instrumentação durante a chamada ao LLM será isolada. A tolerância ponta a ponta deve ser verificada antes de afirmar que toda indisponibilidade do Langfuse é inofensiva.
 - **Evolução v2.0:** Adicionar traces específicos para chat (`studyflow-chat-tutor`) e replanejamento (`studyflow-replanejar`), agrupando interações por `session_id = f"atividade-{id}"`.
 
 ### 5.2 Segurança
