@@ -69,12 +69,19 @@ StudyFlow/
 ```python
 class Etapa(BaseModel):
     titulo: str
+    objetivo: str
     descricao: str
+    subtarefas: list[str] # 2 a 4 ações observáveis
+    metodo_sugerido: str
+    criterio_conclusao: str
+    recursos_sugeridos: list[str] # Fontes, seções ou termos de busca; sem URL inventada
     tempo_estimado_min: int = Field(ge=5, description="Tempo da etapa em minutos")
 
 class Plano(BaseModel):
     analise: str
     prioridade: Literal["Baixa", "Média", "Alta"]
+    justificativa_prioridade: str
+    carga_diaria_sugerida: str
     etapas: list[Etapa] = Field(min_length=3, max_length=8)
     recomendacoes: list[str] = Field(min_length=2, max_length=4)
 
@@ -85,12 +92,12 @@ class Plano(BaseModel):
 
 #### Estratégia de Prompt e Chamada
 1. `_montar_mensagens(atividade)` calcula `dias = (date.fromisoformat(atividade["prazo"]) - date.today()).days` e injeta situação textual (`vencido há X dia(s)`, `vence hoje`, `faltam X dia(s)`).
-2. `SYSTEM_PROMPT` instrui o modelo a responder exclusivamente JSON válido em português do Brasil, definindo 3–8 etapas concluíveis em uma sessão, coerência com dificuldade/prazo e redução de escopo quando o prazo for curto.
+2. `SYSTEM_PROMPT` instrui o modelo a responder exclusivamente JSON válido em português do Brasil, definindo 3–8 etapas concluíveis em uma sessão, coerência com dificuldade/prazo, redução de escopo quando o prazo for curto e ações/recursos específicos por etapa. O prompt proíbe inventar URLs, títulos, capítulos ou páginas; quando não houver referência exata, pede termos de busca e tipos de fonte.
 3. `_chamar_modelo(...)` utiliza `temperature=0.3`, `max_completion_tokens=4000`, tenta `response_format={"type": "json_schema", ...}` e faz fallback para `{"type": "json_object"}` em caso de `openai.BadRequestError`.
 4. `_extrair_json(texto)` remove eventuais cercas Markdown (```` ```json ````).
 5. Em falha de `JSONDecodeError` ou `ValidationError`, reenvia o histórico com instrução corretiva até `MAX_TENTATIVAS`.
 
-O prompt efetivamente usado na v1.0 é `SYSTEM_PROMPT` em `ai.py`; ele define o papel de planejamento acadêmico, formato JSON, idioma, quantidade de etapas e recomendações, e orienta a considerar prazo e dificuldade. O conteúdo integral e sua evolução devem permanecer rastreáveis no código ou no histórico de versões do repositório.
+O prompt efetivamente usado está em `SYSTEM_PROMPT` em `ai.py`; ele define o papel de planejamento acadêmico, formato JSON, idioma, quantidade de etapas e recomendações, e orienta a considerar prazo e dificuldade. Para cada etapa, o schema atual também exige objetivo, passo a passo, subtarefas, método, critério de conclusão e recursos/termos de busca. O conteúdo integral e sua evolução devem permanecer rastreáveis no código ou no histórico de versões do repositório.
 
 ---
 
@@ -153,7 +160,7 @@ class PlanoDetalhado(BaseModel):
 ```
 
 ### 4.2 Compatibilidade Retroativa (`v1.0` + `v2.0`)
-- Planos já salvos no SQLite no formato `v1.0` continuam sendo lidos normalmente por `exibir_plano(plano)` usando `.get()` com valores padrão quando campos novos não existirem.
+- Planos já salvos no SQLite no formato anterior continuam sendo lidos normalmente por `exibir_plano(plano)`; os campos novos são opcionais na renderização e aparecem quando disponíveis.
 - Nova tabela `progresso_etapas` persistirá o estado de conclusão de cada etapa e de suas subtarefas.
 
 ---
