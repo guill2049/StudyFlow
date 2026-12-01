@@ -62,7 +62,7 @@ flowchart TB
         KP["<b>Parcerias-Chave</b><br/>• Provedores de LLM (Groq / OpenAI)<br/>• Plataformas de observabilidade (Langfuse)<br/>• Instituições de ensino e centros acadêmicos<br/>• Comunidades estudantis"]
         KA["<b>Atividades-Chave</b><br/>• Engenharia de prompts pedagógicos<br/>• Evolução da UX e clareza dos planos<br/>• Monitoramento de custo/latência de IA<br/>• Manutenção da camada de dados"]
         VP["<b>Proposta de Valor</b><br/>• Transformar tarefas acadêmicas em planos acionáveis com IA<br/>• Priorização por prazo e dificuldade<br/>• Clareza de etapas, metas e recursos<br/>• Interação contínua para adaptar o estudo"]
-        CR["<b>Relacionamento</b><br/>• Autoatendimento intuitivo<br/>• Assistente IA interativo por plano<br/>• Feedback contínuo e notificações de prazo"]
+        CR["<b>Relacionamento</b><br/>• Autoatendimento intuitivo<br/>• Coleta inicial de preferências antes da geração<br/>• Assistente IA contínuo como evolução futura"]
         CS["<b>Segmentos de Clientes</b><br/>• Universitários e pós-graduandos<br/>• Vestibulandos e concurseiros<br/>• Instituições de ensino (B2B)"]
         KR["<b>Recursos-Chave</b><br/>• Motor de geração estruturada (ai.py + Pydantic)<br/>• Banco de histórico e atividades<br/>• Telemetria Langfuse para qualidade"]
         CH["<b>Canais</b><br/>• Aplicação Web (Streamlit / Cloud)<br/>• Repositório GitHub & Comunidades<br/>• Parcerias universitárias"]
@@ -92,7 +92,7 @@ Embora a versão atual (`v1.0`) seja um projeto acadêmico local e gratuito (BYO
 | **Apps de Tarefas (Todoist, TickTick)** | Ótimos para checklists e lembretes rápidos. | Não analisam a complexidade acadêmica nem geram roteiro pedagógico de execução. |
 | **Notion / Planilhas Manuais** | Alta flexibilidade de organização. | Exigem tempo elevado de configuração manual; zero automação nativa de estudo sem prompts manuais. |
 | **Chats Genéricos de IA (ChatGPT, Claude)** | Geram planos detalhados sob demanda. | Perdem o contexto de prazos/conclusões das demais matérias, não mantêm dashboard de cobertura nem validação estruturada persistente. |
-| **StudyFlow (Diferencial)** | Une **gestão de prazos + geração estruturada com IA + dashboard de progresso + histórico vinculado**, com futura interação contextualizada por atividade. | Em evolução: na v1.0 atua com plano único por atividade e sem chat interativo (alvos das Etapas 2 e 3). |
+| **StudyFlow (Diferencial)** | Une **gestão de prazos + geração estruturada e detalhada com IA + coleta de preferências + dashboard e histórico vinculados**. | A coleta atual é inicial e pontual; conversa contínua, progresso por etapa e replanejamento permanecem como evoluções futuras. |
 
 ---
 
