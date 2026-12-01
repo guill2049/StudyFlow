@@ -16,11 +16,11 @@ O **StudyFlow** é uma aplicação web de organização acadêmica assistida por
 ### 1.1 Objetivos de Negócio e Produto
 1. **Reduzir o atrito inicial de estudo** gerando roteiros estruturados em segundos a partir de poucos dados da atividade.
 2. **Aumentar a previsibilidade de entregas** por meio de indicadores visuais de prazo, prioridade e tempo estimado.
-3. **Evoluir da geração estática (v1.0) para planejamento detalhado e conversacional (v2.0)**, permitindo que o plano seja acompanhado etapa a etapa e ajustado em diálogo com a IA.
+3. **Personalizar e aprofundar o planejamento**, coletando preferências antes da geração e detalhando ações, recursos e critérios de conclusão; progresso por etapa e conversa contínua são evoluções futuras.
 
 ### 1.2 Abordagem de Inteligência Artificial
 
-O produto adota **IA generativa (GenAI)** para transformar o contexto textual de cada atividade em um plano de estudo novo e estruturado. A implementação atual envia nome, descrição, prazo e dificuldade a um modelo de linguagem (LLM), solicita uma resposta JSON e valida o resultado com Pydantic.
+O produto adota **IA generativa (GenAI)** para transformar o contexto textual de cada atividade em um plano de estudo novo e estruturado. A implementação atual envia nome, descrição, prazo, dificuldade e preferências informadas pelo estudante a um modelo de linguagem (LLM), solicita uma resposta JSON e valida o resultado com Pydantic. Após o cadastro, uma pergunta inicial coleta preferências, com opção de pular; ainda não há perguntas adaptativas nem conversa contínua.
 
 Um modelo de classificação não atende ao objetivo principal: ele poderia categorizar atividades ou atribuir rótulos, mas não produziria as etapas, descrições e recomendações personalizadas exigidas pelo produto. Regras determinísticas continuam adequadas para validações e cálculos, como validar campos e somar a duração das etapas; elas complementam a geração, sem substituí-la.
 
@@ -33,16 +33,16 @@ Na versão atual, a integração usa um endpoint compatível com a API OpenAI, c
 | Módulo / Capacidade | Estado Atual (`v1.0` implementado) | Evolução Planejada (`v2.0` — Etapas 2 e 3) |
 |---|---|---|
 | **Gestão de Atividades** | Cadastro com nome, descrição, prazo e dificuldade (`Fácil`, `Média`, `Difícil`), listagem ordenada, conclusão/reabertura e exclusão com confirmação em cascata. | Edição de atividades existentes, filtros por status/dificuldade e contexto adicional opcional (tempo disponível/dia). |
-| **Geração de Planos com GenAI** | Geração única por atividade via LLM em API compatível com OpenAI (Groq padrão), com saída JSON validada por Pydantic. | Planos com objetivo, ações práticas, método, critério verificável de conclusão, orientação de onde encontrar o conteúdo e justificativa da priorização. |
+| **Geração de Planos com GenAI** | Após cadastro, coleta opcional de preferências em uma pergunta inicial e gera plano detalhado via LLM, com saída JSON validada por Pydantic. | Conversa adaptativa para aprofundar preferências e ajustar planos posteriormente. |
 | **Acompanhamento de Execução** | Conclusão no nível da atividade inteira (`concluida_em`). | Progresso granular por etapa do plano (marcar etapas concluídas, barra de progresso do plano). |
-| **Interação Usuário–IA** | Chamada única (*one-shot*) sem refinamento nem diálogo posterior. | Chat contextualizado vinculado à atividade e ao plano, ações rápidas de ajuste (ex.: encurtar tempo, detalhar etapa, gerar exercícios/resumo) e replanejamento versionado. |
+| **Interação Usuário–IA** | Uma pergunta inicial coleta preferências após o cadastro; o usuário pode responder ou pular. Não há histórico conversacional nem perguntas de acompanhamento. | Chat contextualizado por atividade/plano, ações rápidas e replanejamento versionado. |
 | **Dashboard e Histórico** | KPIs (`Concluídas`, `Planos gerados`, `Prazos em 7 dias`, `Tempo planejado`), top 3 prazos, rosca de cobertura, barras dos últimos 7 dias, agenda e histórico com busca. | Indicadores de progresso das etapas e acesso rápido do Painel/Histórico para retomar a conversa com a IA. |
 
 ---
 
 ## 3. Requisitos Funcionais (RF)
 
-### 3.1 Requisitos Implementados (`v1.0`)
+### 3.1 Requisitos Implementados (`v1.0` e ajustes atuais)
 
 Os códigos `RF01`, `RF02`, `RF05` e `RF06` preservam a rastreabilidade já adotada nos comentários do módulo `db.py`.
 
@@ -51,17 +51,18 @@ Os códigos `RF01`, `RF02`, `RF05` e `RF06` preservam a rastreabilidade já adot
 | **RF01** | Cadastro de Atividade | Permitir cadastrar atividade com `nome` (3–80 chars), `descricao` (10–1000 chars), `prazo` (ISO `YYYY-MM-DD`, não anterior a hoje) e `dificuldade` (`Fácil`, `Média`, `Difícil`). | `db.criar_atividade`, `app.pagina_atividades` |
 | **RF02** | Listagem, Conclusão e Exclusão de Atividades | Listar atividades ordenando pendentes por prazo crescente; permitir concluir (`concluida_em`), reabrir e excluir atividade após confirmação explícita do usuário. | `db.listar_atividades`, `db.concluir_atividade`, `db.reabrir_atividade`, `db.excluir_atividade` |
 | **RF03** | Dashboard Acadêmico (Painel) | Exibir indicadores (`Concluídas`, `Planos gerados`, `Prazos em 7 dias`, `Tempo planejado`), cards dos 3 prazos mais próximos, gráfico de cobertura de planejamento, gráfico semanal de planos gerados e agenda futura. | `app.pagina_painel` |
-| **RF04** | Geração de Plano com GenAI | Enviar dados da atividade + situação do prazo a um LLM (Groq/OpenAI-compatible), solicitar plano JSON detalhado e validar via Pydantic (3–8 etapas com objetivo, passo a passo, 2–4 subtarefas, método, critério de conclusão e 2–5 recursos/termos de busca, além de 2–4 recomendações; `tempo_total_min` calculado). | `ai.gerar_plano` |
+| **RF04** | Geração de Plano com GenAI | Enviar dados da atividade, preferências opcionais e situação do prazo a um LLM (Groq/OpenAI-compatible), solicitar plano JSON detalhado e validar via Pydantic (3–8 etapas com objetivo, passo a passo, 2–4 subtarefas, método, critério de conclusão e 2–5 recursos/termos de busca, além de 2–4 recomendações; `tempo_total_min` calculado). | `ai.gerar_plano` |
+| **RF07** | Plano Estruturado Detalhado | Gerar justificativa de prioridade e etapas com objetivo, passo a passo, subtarefas, método, critério de conclusão e recursos/termos de busca, sem inventar URLs ou referências. | `ai.Plano`, `ai.Etapa`, `app.exibir_plano` |
+| **RF09** | Visualização Clara do Plano | Exibir tempo total, prioridade, justificativa, ritmo sugerido e detalhes hierarquizados das etapas. | `app.exibir_plano` |
+| **RF15** | Coleta Inicial de Preferências | Após cadastrar atividade, apresentar pergunta sobre rotina, materiais e preferências; permitir responder ou pular. A resposta é usada na geração e não fica salva como histórico conversacional. | `app.pagina_atividades`, `ai.gerar_plano` |
 | **RF05** | Persistência e Unicidade Inicial de Planos | Salvar plano serializado em JSON associado a `atividade_id` com modelo utilizado e timestamp; impedir geração duplicada quando a atividade já possui plano ou está concluída. | `db.salvar_plano`, `db.atividade_tem_plano` |
 | **RF06** | Histórico e Consulta de Planos | Listar planos gerados com filtro textual por nome da atividade, exibindo modelo utilizado, data/hora e detalhamento completo do plano em expanders. | `db.listar_planos`, `app.pagina_historico` |
 
-### 3.2 Requisitos Planejados — Etapa 2: Detalhamento e Clareza dos Planos (`v2.0`)
+### 3.2 Requisitos Planejados — Etapa 2: Acompanhamento e Edição
 
 | ID | Requisito | Descrição Detalhada |
 |---|---|---|
-| **RF07** | Plano Estruturado Detalhado | Enriquecer o schema `Plano` e `Etapa` com: justificativa da prioridade, objetivo de aprendizagem, passo a passo, checklist de sub-ações práticas (2–4 itens), método/técnica, critério verificável de conclusão e orientação sobre onde encontrar o conteúdo (fontes ou seções informadas pelo estudante, tipos de material e termos de busca; sem inventar URLs ou referências bibliográficas). |
 | **RF08** | Progresso Interativo por Etapa | Permitir que o estudante marque e desmarque cada etapa/subtarefa do plano como concluída diretamente na interface, refletindo o percentual de avanço da atividade. |
-| **RF09** | Visualização Clara e Acionável do Plano | Apresentar resumo executivo no topo (tempo total, nº de etapas, carga sugerida por dia até o prazo) e layout hierárquico limpo para leitura rápida durante o estudo. |
 | **RF10** | Edição de Atividade | Permitir editar nome, descrição, prazo e dificuldade de uma atividade cadastrada sem precisar excluí-la. |
 
 ### 3.3 Requisitos Planejados — Etapa 3: Maior Interação Usuário–IA (`v2.0`)
