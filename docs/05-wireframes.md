@@ -14,7 +14,8 @@ flowchart LR
     SB --> P2["2. Atividades"]
     SB --> P3["3. Histórico"]
     P1 -->|"Botão: Nova atividade"| P2
-    P2 -->|"Ação: Gerar plano com IA"| R1["Card de Plano Gerado (Topo)"]
+    P2 -->|"Cadastro"| PREF["Coleta opcional de preferências"]
+    PREF -->|"Responder ou pular"| R1["Geração e Card do Plano (Topo)"]
     P2 -->|"v2.0: Abrir Assistente"| IA["Drawer / Aba: Chat com IA"]
     P3 -->|"Expander do plano"| R2["Visualização do Plano Salvo"]
     P3 -->|"v2.0: Retomar conversa"| IA
@@ -86,6 +87,21 @@ flowchart LR
 |                   |  +------------------------------------------------------------------+ |
 +-------------------+-----------------------------------------------------------------------+
 ```
+
+Após o cadastro, a versão atual abre um cartão de personalização antes da geração:
+
+```text
++-----------------------------------------------------------------------+
+| Vamos montar seu plano                                                |
+| Para: Preparar apresentação sobre energia solar                       |
+| [IA] Como prefere estudar? Quanto tempo tem por dia? Quais materiais  |
+|      costuma usar e quais pontos quer que eu explique melhor?          |
+| [Conte suas preferências (ou deixe em branco)_______________________]  |
+| [Gerar plano personalizado]                 [Pular e gerar plano]      |
++-----------------------------------------------------------------------+
+```
+
+Essa é uma coleta inicial de uma resposta, não um chat contínuo. A resposta é usada na geração atual e não é persistida como histórico conversacional.
 
 ### 2.3 Tela 3 — Histórico (`pagina_historico`)
 
