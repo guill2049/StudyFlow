@@ -49,7 +49,7 @@ As dependências Python constam em `requirements.txt`; os valores padrão e nome
 
 ## 4. Estratégia GenAI e prompt atual
 
-O projeto usa **IA generativa**, e não um modelo de classificação, para criar o plano de estudo. O modelo recebe nome, descrição, prazo e dificuldade; o prazo é convertido em uma situação textual (vencido, vence hoje ou dias restantes). A resposta deve ser JSON e é validada com os modelos `Plano` e `Etapa` do Pydantic.
+O projeto usa **IA generativa**, e não um modelo de classificação, para criar o plano de estudo. Após o cadastro, a interface faz uma pergunta inicial opcional sobre rotina, materiais e preferências; o usuário responde ou pula. O modelo recebe essa resposta junto com nome, descrição, prazo e dificuldade; o prazo é convertido em uma situação textual (vencido, vence hoje ou dias restantes). A resposta deve ser JSON e é validada com os modelos `Plano` e `Etapa` do Pydantic. Essa resposta não é persistida como histórico conversacional.
 
 O prompt de sistema atual está definido como `SYSTEM_PROMPT` em `ai.py`. Em resumo, ele orienta o modelo a:
 
@@ -57,7 +57,8 @@ O prompt de sistema atual está definido como `SYSTEM_PROMPT` em `ai.py`. Em res
 - responder somente com JSON válido, sem texto externo;
 - escrever em português do Brasil;
 - combinar dificuldade e prazo para sugerir prioridade;
-- criar de 3 a 8 etapas sequenciais, cada uma realizável em uma sessão;
+- gerar justificativa da prioridade e ritmo diário sugerido;
+- criar de 3 a 8 etapas sequenciais, cada uma realizável em uma sessão, com objetivo, passo a passo, subtarefas, método, critério de conclusão e recursos/termos de busca;
 - manter tempos coerentes e reduzir o escopo quando o prazo for curto;
 - fornecer de 2 a 4 recomendações objetivas.
 
