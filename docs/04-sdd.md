@@ -30,7 +30,7 @@ StudyFlow/
 
 ---
 
-## 3. Design Detalhado dos Módulos (`v1.0`)
+## 3. Design Detalhado dos Módulos (versão atual)
 
 ### 3.1 Módulo `db.py` — Camada de Persistência
 
@@ -64,7 +64,7 @@ StudyFlow/
 - `MAX_TENTATIVAS`: `2`.
 - `LANGFUSE_ATIVO`: booleano derivado da presença de `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY`.
 
-#### Modelos Pydantic Atuais (`v1.0`)
+#### Modelos Pydantic Atuais
 
 ```python
 class Etapa(BaseModel):
@@ -91,13 +91,14 @@ class Plano(BaseModel):
 ```
 
 #### Estratégia de Prompt e Chamada
-1. `_montar_mensagens(atividade)` calcula `dias = (date.fromisoformat(atividade["prazo"]) - date.today()).days` e injeta situação textual (`vencido há X dia(s)`, `vence hoje`, `faltam X dia(s)`).
-2. `SYSTEM_PROMPT` instrui o modelo a responder exclusivamente JSON válido em português do Brasil, definindo 3–8 etapas concluíveis em uma sessão, coerência com dificuldade/prazo, redução de escopo quando o prazo for curto e ações/recursos específicos por etapa. O prompt proíbe inventar URLs, títulos, capítulos ou páginas; quando não houver referência exata, pede termos de busca e tipos de fonte.
-3. `_chamar_modelo(...)` utiliza `temperature=0.3`, `max_completion_tokens=4000`, tenta `response_format={"type": "json_schema", ...}` e faz fallback para `{"type": "json_object"}` em caso de `openai.BadRequestError`.
-4. `_extrair_json(texto)` remove eventuais cercas Markdown (```` ```json ````).
-5. Em falha de `JSONDecodeError` ou `ValidationError`, reenvia o histórico com instrução corretiva até `MAX_TENTATIVAS`.
+1. Após cadastrar a atividade, `app.pagina_atividades` coleta uma resposta opcional sobre rotina, materiais e preferências; também é possível pular essa etapa. A resposta fica no estado da sessão até a geração e não é registrada como histórico de conversa.
+2. `_montar_mensagens(atividade, preferencias)` calcula `dias = (date.fromisoformat(atividade["prazo"]) - date.today()).days` e injeta situação textual (`vencido há X dia(s)`, `vence hoje`, `faltam X dia(s)`), além das preferências ou indicação de que não foram informadas.
+3. `SYSTEM_PROMPT` instrui o modelo a responder exclusivamente JSON válido em português do Brasil, definir 3–8 etapas realistas e fornecer ações e recursos específicos. O prompt orienta a não inventar URLs ou referências; quando não houver referência exata, pede termos de busca e tipos de fonte.
+4. `_chamar_modelo(...)` utiliza `temperature=0.3`, `max_completion_tokens=4000`, tenta `response_format={"type": "json_schema", ...}` e faz fallback para `{"type": "json_object"}` em caso de `openai.BadRequestError`.
+5. `_extrair_json(texto)` remove eventuais cercas Markdown (```` ```json ````).
+6. Em falha de `JSONDecodeError` ou `ValidationError`, reenvia o histórico com instrução corretiva até `MAX_TENTATIVAS`.
 
-O prompt efetivamente usado está em `SYSTEM_PROMPT` em `ai.py`; ele define o papel de planejamento acadêmico, formato JSON, idioma, quantidade de etapas e recomendações, e orienta a considerar prazo e dificuldade. Para cada etapa, o schema atual também exige objetivo, passo a passo, subtarefas, método, critério de conclusão e recursos/termos de busca. O conteúdo integral e sua evolução devem permanecer rastreáveis no código ou no histórico de versões do repositório.
+O prompt efetivamente usado está em `SYSTEM_PROMPT` em `ai.py`; além de considerar prazo e dificuldade, ele orienta a personalização pelas preferências opcionais. Para cada etapa, o schema exige objetivo, passo a passo, subtarefas, método, critério de conclusão e recursos/termos de busca. A experiência atual é uma pergunta inicial, não um diálogo adaptativo. O conteúdo integral do prompt permanece no código.
 
 ---
 
@@ -133,41 +134,19 @@ O prompt efetivamente usado está em `SYSTEM_PROMPT` em `ai.py`; ele define o pa
 
 ---
 
-## 4. Design de Evolução — Etapa 2: Planos Mais Detalhados e Claros
+## 4. Implementação Atual e Evoluções Pendentes
 
-Para atender à necessidade de **maior detalhamento e clareza dos planos**, o design prevê a extensão retrocompatível do contrato Pydantic em `ai.py` e da renderização em `app.py`:
+O detalhamento dos planos já está implementado nos modelos `Plano` e `Etapa` em `ai.py` e na renderização `exibir_plano` em `app.py`. Os campos atuais incluem objetivo, passo a passo, subtarefas, método, critério de conclusão, recursos/termos de busca, justificativa de prioridade e ritmo sugerido. A renderização aceita campos ausentes para preservar leitura de planos antigos.
 
-### 4.1 Extensão do Schema Pydantic (`PlanoV2`)
+### 4.1 Próximo passo: progresso por etapa
 
-```python
-class EtapaDetalhada(BaseModel):
-    titulo: str
-    objetivo: str                 # O que o aluno deve dominar/produzir ao final da etapa
-    descricao: str                # Passo a passo claro e direto da execução
-    subtarefas: list[str]         # 2 a 4 micro-ações marcáveis em checklist
-    metodo_sugerido: str          # Ex.: "Leitura ativa + resumo", "Pomodoro 25/5", "Prática guiada"
-    criterio_conclusao: str       # Evidência objetiva de que a etapa foi concluída
-    recursos_sugeridos: list[str] # Palavras-chave, tópicos ou tipos de material recomendados
-    tempo_estimado_min: int = Field(ge=5)
-
-class PlanoDetalhado(BaseModel):
-    analise: str
-    justificativa_prioridade: str # Explica por que é Baixa/Média/Alta (prazo x dificuldade)
-    prioridade: Literal["Baixa", "Média", "Alta"]
-    carga_diaria_sugerida: str    # Ex.: "45 min/dia pelos próximos 4 dias"
-    etapas: list[EtapaDetalhada] = Field(min_length=3, max_length=8)
-    dicas_execucao: list[str]     # Recomendações práticas contextualizadas
-```
-
-### 4.2 Compatibilidade Retroativa (`v1.0` + `v2.0`)
-- Planos já salvos no SQLite no formato anterior continuam sendo lidos normalmente por `exibir_plano(plano)`; os campos novos são opcionais na renderização e aparecem quando disponíveis.
-- Nova tabela `progresso_etapas` persistirá o estado de conclusão de cada etapa e de suas subtarefas.
+Persistir as marcações de conclusão de etapas/subtarefas no SQLite e apresentar o percentual de progresso continua pendente. A migração deve manter compatibilidade com planos anteriores.
 
 ---
 
 ## 5. Design de Evolução — Etapa 3: Maior Interação Usuário–IA
 
-Para evoluir de geração *one-shot* para interação contínua, o design adiciona um **Assistente de Estudo Contextualizado**:
+O fluxo atual já coleta preferências em uma pergunta inicial após o cadastro e permite pular. Para evoluir para um **Assistente de Estudo Contextualizado** ainda será necessário:
 
 1. **Painel de Interação por Atividade (`st.chat_message` / `st.chat_input`):**
    - Ao abrir um plano (na página `Atividades` ou `Histórico`), o estudante acessa uma área de conversa onde a IA recebe como contexto do sistema: dados da atividade + JSON do plano atual + progresso das etapas + histórico recente da conversa (`mensagens_chat`).
