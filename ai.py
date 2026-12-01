@@ -101,7 +101,7 @@ def _criar_cliente() -> OpenAI:
     return OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, timeout=60)
 
 
-def _montar_mensagens(atividade: dict) -> list[dict]:
+def _montar_mensagens(atividade: dict, preferencias: str = "") -> list[dict]:
     dias = (date.fromisoformat(atividade["prazo"]) - date.today()).days
     if dias < 0:
         situacao = f"vencido há {-dias} dia(s)"
@@ -114,7 +114,8 @@ def _montar_mensagens(atividade: dict) -> list[dict]:
         f"Atividade: {atividade['nome']}\n"
         f"Descrição: {atividade['descricao']}\n"
         f"Prazo: {atividade['prazo']} ({situacao})\n"
-        f"Dificuldade: {atividade['dificuldade']}"
+        f"Dificuldade: {atividade['dificuldade']}\n"
+        f"Preferências e contexto informados pelo estudante: {preferencias or 'Não informado.'}"
     )
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -162,13 +163,13 @@ def _extrair_json(texto: str) -> str:
     return texto.strip()
 
 
-def gerar_plano(atividade: dict) -> tuple[Plano, str]:
+def gerar_plano(atividade: dict, preferencias: str = "") -> tuple[Plano, str]:
     """Gera e valida o plano. Retorna (plano, modelo_utilizado)."""
     if not LLM_API_KEY:
         raise ErroIA("Chave da API não configurada. Defina LLM_API_KEY no arquivo .env.")
 
     client = _criar_cliente()
-    mensagens = _montar_mensagens(atividade)
+    mensagens = _montar_mensagens(atividade, preferencias)
     ultimo_erro = ""
 
     try:

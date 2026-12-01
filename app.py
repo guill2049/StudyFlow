@@ -919,17 +919,68 @@ def pagina_atividades():
 
             else:
                 try:
-                    db.criar_atividade(
+                    atividade_id = db.criar_atividade(
                         nome,
                         descricao,
                         prazo.isoformat(),
                         dificuldade
                     )
-
-                    alerta("ok", "Atividade cadastrada com sucesso!")
+                    st.session_state["intake_plano"] = {
+                        "atividade_id": atividade_id,
+                        "preferencias": "",
+                        "fase": "perguntas",
+                    }
+                    st.toast("Atividade cadastrada. Vamos personalizar seu plano.")
 
                 except ValueError as erro:
                     alerta("hot", str(erro))
+
+    # ---------- Conversa de personalização ----------
+
+    intake = st.session_state.get("intake_plano")
+    if intake:
+        atividade_intake = db.obter_atividade(intake["atividade_id"])
+        if not atividade_intake:
+            st.session_state.pop("intake_plano", None)
+        else:
+            with card("personalizar-plano"):
+                render(f'<div class="sf-card-title">Vamos montar seu plano</div>'
+                       f'<div class="sf-card-sub">Para <b>{h(atividade_intake["nome"])}</b>, conte um pouco sobre sua rotina e preferências.</div>')
+                st.chat_message("assistant").write(
+                    "Como você prefere estudar este conteúdo? Se puder, diga também "
+                    "quanto tempo tem por dia, quais materiais ou fontes costuma usar "
+                    "e quais pontos quer que eu explique com mais cuidado."
+                )
+                resposta = st.chat_input("Conte suas preferências (ou deixe em branco)", key="preferencias_plano")
+                col_gerar_pref, col_pular_pref = st.columns(2)
+                gerar_personalizado = col_gerar_pref.button(
+                    "Gerar plano personalizado", type="primary", key="gerar_personalizado"
+                )
+                pular_preferencias = col_pular_pref.button(
+                    "Pular e gerar plano", key="pular_preferencias"
+                )
+                if resposta:
+                    intake["preferencias"] = resposta.strip()
+                    st.session_state["intake_plano"] = intake
+                    st.chat_message("user").write(resposta)
+                    st.rerun()
+                if gerar_personalizado or pular_preferencias:
+                    preferencias = intake.get("preferencias", "")
+                    atividade_intake["id"] = atividade_intake["id"]
+                    with st.spinner("A IA está preparando seu plano..."):
+                        try:
+                            plano, modelo = gerar_plano(atividade_intake, preferencias)
+                            db.salvar_plano(intake["atividade_id"], plano.model_dump_json(ensure_ascii=False), modelo)
+                            st.session_state["plano_atual"] = {
+                                "atividade": atividade_intake["nome"],
+                                "plano": plano.model_dump(),
+                                "modelo": modelo,
+                            }
+                            st.session_state["mensagem_plano_gerado"] = True
+                            st.session_state.pop("intake_plano", None)
+                            st.rerun()
+                        except ErroIA as erro:
+                            alerta("hot", str(erro))
 
     # ---------- Listagem ----------
 
