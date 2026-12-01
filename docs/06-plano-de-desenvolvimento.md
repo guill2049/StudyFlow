@@ -2,10 +2,10 @@
 
 **Versão do Documento:** 1.0  
 **Data:** 01/12/2026  
-**Status:** Proposta de sequência para discussão  
+**Status:** Histórico realizado e próximos passos
 **Base:** PRD, SDD, arquitetura, wireframes e implementação atual (`v1.0`)
 
-Este plano organiza a evolução do StudyFlow em entregas revisáveis. As fases não têm datas nem responsáveis atribuídos: o grupo deve defini-los conforme disponibilidade e prioridades.
+Este documento registra as etapas já realizadas e organiza as próximas evoluções. **Guilherme Andrade Gomes de Holanda é o único responsável pelo projeto.** As datas das etapas iniciais não foram registradas. Documentação e ajustes foram concluídos em **01/12/2026**.
 
 ## 1. Objetivo e premissas
 
@@ -19,7 +19,19 @@ Premissas para discussão:
 - Usar os requisitos RF07–RF14 do PRD e os wireframes v2.0 como base das próximas funcionalidades.
 - Rever este plano após estimar esforço, dependências e disponibilidade da equipe.
 
-## 2. Fases propostas
+## 2. Etapas realizadas
+
+As datas de planejamento, organização e desenvolvimento não foram lembradas/registradas. As etapas abaixo resumem o processo realizado, sem inventar datas ou durações.
+
+| Etapa | Atividades realizadas | Período | Responsável | Situação |
+|---|---|---|---|---|
+| Planejamento | Definição do problema, proposta de valor, público, escopo e requisitos do StudyFlow. | Data não registrada | Guilherme Andrade Gomes de Holanda | Concluída |
+| Organização | Estruturação dos módulos, dados, tecnologias e fluxo de trabalho do projeto. | Data não registrada | Guilherme Andrade Gomes de Holanda | Concluída |
+| Desenvolvimento | Implementação da aplicação, gestão de atividades, persistência, geração de planos com GenAI, interface e observabilidade opcional. | Datas não registradas | Guilherme Andrade Gomes de Holanda | Concluída para a versão atual |
+| Documentação | Elaboração e atualização do modelo de negócio, PRD, SDD, arquitetura, wireframes, processo de IA e plano de desenvolvimento. | 01/12/2026 | Guilherme Andrade Gomes de Holanda | Concluída |
+| Ajustes | Detalhamento dos planos, inclusão de orientação sobre recursos de estudo e fluxo de coleta de preferências antes da geração; validação manual pela interface. | 01/12/2026 | Guilherme Andrade Gomes de Holanda | Concluída |
+
+## 3. Próximas fases propostas
 
 ### Fase 0 — Alinhamento e preparação
 
@@ -29,12 +41,12 @@ Premissas para discussão:
 
 1. Revisar RF07–RF14 e os wireframes da Etapa 2 e da Etapa 3.
 2. Escolher quais itens entram na primeira entrega e registrar critérios de aceite.
-3. Atribuir responsáveis, estimativas e datas no planejamento da equipe.
+3. Definir estimativas e datas para as próximas entregas.
 4. Confirmar o comportamento esperado quando Langfuse estiver ausente ou indisponível.
 
-**Critério de conclusão:** escopo priorizado, critérios de aceite definidos e tarefas atribuídas.
+**Critério de conclusão:** escopo priorizado, critérios de aceite e sequência de trabalho definidos.
 
-### Fase 1 — Confiabilidade e rastreabilidade da geração
+### Fase 1 — Confiabilidade e rastreabilidade da geração (pendente)
 
 **Objetivo:** tornar a geração estruturada previsível e observável antes de ampliar a experiência com IA.
 
@@ -47,31 +59,30 @@ Premissas para discussão:
 
 **Critério de conclusão:** fluxo de geração e modo degradado documentados, com erros e validação observáveis sem exposição indevida de dados.
 
-### Fase 2 — Planos detalhados e progresso (PRD Etapa 2)
+### Fase 2 — Progresso dos planos (pendente; detalhamento inicial concluído)
 
 **Objetivo:** tornar cada plano mais acionável e permitir acompanhar sua execução.
 
 **Atividades:**
 
-1. Evoluir os modelos Pydantic para incluir objetivo, subtarefas, método, critério de conclusão, recursos e justificativa de prioridade (RF07).
-2. Definir migração e persistência retrocompatível para planos existentes e progresso (RF08).
-3. Implementar marcação de etapas/subtarefas e cálculo de progresso.
-4. Atualizar a apresentação do plano com resumo executivo e hierarquia visual (RF09), seguindo os wireframes.
-5. Implementar edição de atividade, incluindo regras para atividades com plano existente (RF10).
+1. Definir e implementar persistência para progresso das etapas/subtarefas (RF08).
+2. Implementar marcação de etapas/subtarefas e cálculo do progresso.
+3. Avaliar edição de atividade e regras para atividades com plano existente (RF10).
 
 **Critérios de conclusão:** planos antigos continuam consultáveis; planos novos atendem ao schema; progresso persiste após reiniciar a aplicação; alterações de atividade respeitam as regras de negócio.
 
-### Fase 3 — Tutor e replanejamento (PRD Etapa 3)
+### Fase 3 — Tutor e replanejamento (parcial; intake de preferências implementado)
 
 **Objetivo:** oferecer interação contextualizada sem perder o histórico nem substituir planos sem confirmação.
 
 **Atividades:**
 
-1. Definir limites e contexto enviado ao LLM: atividade, plano vigente, progresso e histórico recente.
-2. Implementar chat por atividade e persistência das mensagens (RF11 e RF14).
-3. Implementar ações rápidas de apoio ao estudo por etapa (RF13).
-4. Implementar replanejamento com prévia, confirmação e versionamento do plano (RF12).
-5. Instrumentar chat e replanejamento no Langfuse, com tratamento de dados e custo.
+1. Expandir a coleta atual de preferências para conversa contextual com perguntas de acompanhamento.
+2. Definir limites e contexto enviado ao LLM: atividade, plano vigente, progresso e histórico recente.
+3. Implementar chat por atividade e persistência das mensagens (RF11 e RF14).
+4. Implementar ações rápidas de apoio ao estudo por etapa (RF13).
+5. Implementar replanejamento com prévia, confirmação e versionamento do plano (RF12).
+6. Instrumentar chat e replanejamento no Langfuse, com tratamento de dados e custo.
 
 **Critérios de conclusão:** conversas podem ser retomadas; a IA recebe contexto correto; o usuário confirma antes de ativar uma nova versão; versões anteriores permanecem consultáveis.
 
@@ -83,25 +94,26 @@ Premissas para discussão:
 
 **Critério de entrada:** decisão explícita do grupo sobre público, hospedagem e responsabilidades operacionais. Esta fase não é pré-requisito para concluir a versão acadêmica local.
 
-## 3. Prioridade sugerida
+## 4. Prioridade sugerida
 
 | Prioridade | Entrega | Motivo |
 |---|---|---|
-| P0 | Fase 0 — alinhamento | Evita iniciar trabalho com escopo ou critérios ambíguos. |
-| P1 | Fase 1 — confiabilidade e observabilidade | Reduz risco antes de ampliar a geração e adicionar novas chamadas de IA. |
-| P1 | Fase 2 — detalhamento e progresso | Entrega valor direto à rotina de estudo e já está descrita no PRD e wireframes. |
-| P2 | Fase 3 — chat e replanejamento | Depende de contexto, persistência e decisões de versionamento. |
-| P3 | Fase 4 — uso compartilhado | Aumenta escopo operacional e só deve avançar se houver necessidade. |
+| P0 | Fase 0 — alinhar próximos critérios | Confirma o escopo restante e evita retrabalho. |
+| P1 | Fase 1 — confiabilidade e observabilidade | Reduz risco antes de ampliar as chamadas de IA. |
+| P1 | Fase 2 — persistência do progresso | Completa o acompanhamento das etapas. |
+| P2 | Fase 3 — chat e replanejamento | Amplia a interação além da coleta inicial de preferências. |
+| P3 | Fase 4 — uso compartilhado | Só avançar se houver necessidade de deploy multiusuário. |
 
-## 4. Dependências e decisões em aberto
+## 5. Dependências e decisões em aberto
 
 - O schema detalhado precisa ser definido antes de persistir progresso granular.
 - A estratégia de versionamento de planos precisa ser definida antes do replanejamento.
 - O escopo e a retenção do histórico de chat precisam ser acordados antes de habilitar conversas persistentes.
 - A política de envio de conteúdo à API do LLM e à telemetria precisa ser clara para os usuários.
 - O grupo precisa decidir se edição de atividade invalida, preserva ou exige replanejar um plano existente.
-- Responsáveis, estimativas, datas, processo de revisão e forma de validação ainda devem ser preenchidos pela equipe.
+- Definir datas e estimativas reais para as próximas fases.
+- Definir processo de revisão e validação das entregas futuras.
 
-## 5. Acompanhamento
+## 6. Acompanhamento
 
-Para cada tarefa acordada, registrar: responsável, prioridade, dependências, critério de aceite, status e evidência de conclusão. Revisar o plano ao final de cada fase e atualizar este documento quando decisões mudarem.
+Para cada tarefa acordada, registrar: responsável (Guilherme Andrade Gomes de Holanda), prioridade, dependências, critério de aceite, status e evidência de conclusão. Revisar o plano ao final de cada fase e atualizar este documento quando decisões mudarem.
