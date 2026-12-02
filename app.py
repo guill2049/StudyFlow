@@ -105,6 +105,17 @@ h1, h2, h3, h4 { color: var(--sf-ink); letter-spacing: -0.02em; }
     border-right: none;
 }
 [data-testid="stSidebar"] > div:first-child { padding-top: 1.5rem; }
+div[data-testid="stSidebar"] div.st-key-login-footer {
+    position: fixed; left: 0; bottom: 0;
+    width: var(--sidebar-width, 21rem); z-index: 1000;
+    padding: 0.8rem 1rem 1rem; background: var(--sf-ink);
+    box-sizing: border-box; border-top: 1px solid rgba(224,235,235,0.14);
+}
+div[data-testid="stSidebar"] div.st-key-login-footer button {
+    border-color: rgba(224,235,235,0.25);
+    background: rgba(224,235,235,0.08);
+    color: var(--sf-surface);
+}
 
 .sf-brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 22px; }
 .sf-logo {
@@ -601,6 +612,31 @@ def exibir_plano(plano: dict):
     render(f"<div>{recomendacoes}</div>")
 
 
+@st.dialog("Acesse o StudyFlow", width="small")
+def dialogo_conta():
+    modo = st.session_state.get("login_modo", "login")
+    if modo == "login":
+        st.caption("Entre na sua conta para continuar.")
+        st.text_input("E-mail", placeholder="voce@exemplo.com", key="login_email_visual")
+        st.text_input("Senha", type="password", placeholder="Sua senha", key="login_senha_visual")
+        st.button("Entrar", type="primary", use_container_width=True, key="login_enviar_visual",
+                  help="A autenticação será conectada na próxima etapa.")
+        if st.button("Ainda não tenho conta · Criar conta", use_container_width=True, key="ir_registro_visual"):
+            st.session_state["login_modo"] = "registro"
+            st.rerun()
+    else:
+        st.caption("Crie uma conta para começar.")
+        st.text_input("Nome", placeholder="Seu nome", key="registro_nome_visual")
+        st.text_input("E-mail", placeholder="voce@exemplo.com", key="registro_email_visual")
+        st.text_input("Senha", type="password", placeholder="Mínimo de 10 caracteres", key="registro_senha_visual")
+        st.text_input("Confirmar senha", type="password", placeholder="Digite a senha novamente", key="registro_confirmar_visual")
+        st.button("Criar conta", type="primary", use_container_width=True, key="registro_enviar_visual",
+                  help="O cadastro será conectado na próxima etapa.")
+        if st.button("Já tenho conta · Fazer login", use_container_width=True, key="voltar_login_visual"):
+            st.session_state["login_modo"] = "login"
+            st.rerun()
+
+
 # ---------- Barra lateral ----------
 
 with st.sidebar:
@@ -621,6 +657,12 @@ with st.sidebar:
         key="pagina",
         label_visibility="collapsed",
     )
+
+    with st.container(key="login-footer"):
+        if st.button("Fazer login", icon=":material/login:", use_container_width=True, key="abrir_login"):
+            st.session_state["login_modo"] = "login"
+            st.session_state["abrir_dialogo_conta"] = True
+            st.rerun()
 
 
 # ==================================================
@@ -1302,3 +1344,6 @@ elif pagina == "Atividades":
     pagina_atividades()
 else:
     pagina_historico()
+
+if st.session_state.get("abrir_dialogo_conta", False):
+    dialogo_conta()
