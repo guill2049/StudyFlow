@@ -1,11 +1,15 @@
 """Camada de persistência do StudyFlow (SQLite local)."""
 import sqlite3
+import hashlib
+import hmac
+import secrets
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import date, datetime
 
 DB_PATH = Path(__file__).parent / "studyflow.db"
 DIFICULDADES = ("Fácil", "Média", "Difícil")
+ITERACOES_SENHA = 600_000
 
 
 @contextmanager
@@ -51,9 +55,62 @@ def inicializar():
                 modelo TEXT,
                 criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
             );
+
+            CREATE TABLE IF NOT EXISTS usuarios (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                nome TEXT NOT NULL,
+                senha_hash TEXT NOT NULL,
+                criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+            );
             """
         )
         _migrar(conn)
+
+
+def _hash_senha(senha: str, salt: bytes | None = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    derivada = hashlib.pbkdf2_hmac("sha256", senha.encode("utf-8"), salt, ITERACOES_SENHA)
+    return f"pbkdf2_sha256${ITERACOES_SENHA}${salt.hex()}${derivada.hex()}"
+
+
+def criar_usuario(nome: str, email: str, senha: str) -> int:
+    nome = nome.strip()
+    email = email.strip().lower()
+    if len(nome) < 2:
+        raise ValueError("Informe um nome com pelo menos 2 caracteres.")
+    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+        raise ValueError("Informe um e-mail válido.")
+    if len(senha) < 10:
+        raise ValueError("A senha deve ter pelo menos 10 caracteres.")
+    try:
+        with conectar() as conn:
+            cur = conn.execute(
+                "INSERT INTO usuarios (nome, email, senha_hash) VALUES (?, ?, ?)",
+                (nome, email, _hash_senha(senha)),
+            )
+            return cur.lastrowid
+    except sqlite3.IntegrityError as erro:
+        raise ValueError("Já existe uma conta com esse e-mail.") from erro
+
+
+def autenticar_usuario(email: str, senha: str) -> dict | None:
+    with conectar() as conn:
+        row = conn.execute(
+            "SELECT id, nome, email, senha_hash FROM usuarios WHERE email = ? COLLATE NOCASE",
+            (email.strip(),),
+        ).fetchone()
+    if not row:
+        return None
+    algoritmo, iteracoes, salt_hex, hash_esperado = row["senha_hash"].split("$", 3)
+    if algoritmo != "pbkdf2_sha256":
+        return None
+    hash_atual = hashlib.pbkdf2_hmac(
+        "sha256", senha.encode("utf-8"), bytes.fromhex(salt_hex), int(iteracoes)
+    ).hex()
+    if not hmac.compare_digest(hash_atual, hash_esperado):
+        return None
+    return {"id": row["id"], "nome": row["nome"], "email": row["email"]}
 
 
 # ---------- Atividades (RF01, RF02) ----------
