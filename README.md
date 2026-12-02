@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white" alt="Groq">
   <img src="https://img.shields.io/badge/Pydantic-E92063?style=for-the-badge&logo=pydantic&logoColor=white" alt="Pydantic">
-  <img src="https://img.shields.io/badge/Langfuse-000000?style=for-the-badge&logo=langfuse&logoColor=white" alt="Langfuse">
+  <img src="https://img.shields.io/badge-Langfuse-000000?style=for-the-badge&logo=langfuse&logoColor=white" alt="Langfuse">
 </p>
 
 ---
@@ -19,44 +19,49 @@
 
 O **StudyFlow** é uma aplicação desenvolvida para auxiliar estudantes na organização de suas atividades acadêmicas e no planejamento de suas rotinas de estudo.
 
-A aplicação permite cadastrar tarefas, definir prazos e níveis de dificuldade e utilizar inteligência artificial para gerar planos de execução personalizados.
+A aplicação permite cadastrar atividades, definir prazos e níveis de dificuldade, acompanhar sua conclusão e utilizar inteligência artificial para gerar planos de execução personalizados.
 
-O objetivo é transformar atividades acadêmicas em etapas mais organizadas e gerenciáveis, ajudando o estudante a compreender suas prioridades e administrar melhor o tempo disponível.
-
-O sistema utiliza a API da Groq para geração dos planos, SQLite para persistência dos dados e Langfuse para observabilidade das interações com inteligência artificial.
+O estudante pode informar suas preferências e seu contexto de estudo para orientar a geração do plano. Os dados são armazenados localmente em SQLite, e a aplicação usa um provedor compatível com a API da OpenAI — Groq por padrão — para gerar os planejamentos.
 
 ## Funcionalidades
 
 ### Gerenciamento de atividades
-- Cadastro de atividades acadêmicas.
-- Definição de nome, descrição, prazo e dificuldade.
-- Classificação de dificuldade em três níveis: Fácil, Média e Difícil.
+
+- Cadastro de atividades acadêmicas com nome, descrição, prazo e dificuldade.
 - Validação dos dados antes do cadastro.
-- Listagem das atividades cadastradas.
-- Exclusão de atividades com confirmação.
+- Classificação da dificuldade em três níveis: Fácil, Média e Difícil.
+- Listagem de atividades ordenadas por situação e prazo.
+- Conclusão e reabertura de atividades, com registro da data de conclusão.
+- Exclusão de atividades com confirmação. Os planos associados também são excluídos.
 
 ### Planejamento com inteligência artificial
-- Geração de planos personalizados utilizando IA.
-- Organização do planejamento em uma estrutura de dados validada com Pydantic.
-- Associação dos planos às respectivas atividades.
-- Identificação de atividades que já possuem um plano.
-- Restrição de geração para impedir múltiplos planos para uma mesma atividade.
+
+- Geração de planos personalizados para atividades.
+- Opção para informar preferências e contexto de estudo ou pular essa etapa.
+- Planos estruturados e validados com Pydantic.
+- Priorização baseada no prazo e na dificuldade.
+- Etapas com objetivos, subtarefas, método sugerido, critério de conclusão, recursos e tempo estimado.
+- Identificação de atividades que já possuem plano e bloqueio da geração de outro plano pela interface.
 
 ### Histórico e acompanhamento
-- Armazenamento dos planos gerados.
-- Consulta ao histórico de planejamentos.
-- Associação entre atividades e seus respectivos planos.
+
+- Armazenamento dos planos gerados e do modelo utilizado.
+- Consulta ao histórico de planejamentos, com busca.
+- Associação dos planos às respectivas atividades.
 - Exclusão automática dos planos relacionados quando uma atividade é removida.
 
 ### Dashboard
-- Painel de acompanhamento das atividades.
-- Indicadores de organização acadêmica.
+
+- Indicadores de atividades concluídas, planos gerados e tempo planejado.
 - Visualização de prazos e atividades.
+- Destaque para atividades vencidas ou próximas do prazo.
 - Acompanhamento da cobertura de planejamento.
+- Gráfico de planos gerados nos últimos sete dias.
 
 ### Interface
+
 - Interface desenvolvida com Streamlit.
-- Dashboard com navegação organizada.
+- Navegação entre Painel, Atividades e Histórico.
 - Componentes visuais personalizados com CSS.
 - Cards informativos e indicadores.
 - Layout voltado à simplicidade e facilidade de utilização.
@@ -67,67 +72,67 @@ O sistema utiliza a API da Groq para geração dos planos, SQLite para persistê
 |---|---|
 | Python | Linguagem principal da aplicação. |
 | Streamlit | Construção da interface e interação com o usuário. |
-| SQLite | Armazenamento persistente de atividades e planos. |
-| Groq API | Integração com modelos de inteligência artificial. |
+| SQLite | Armazenamento local de atividades e planos. |
+| Groq API | Provedor padrão para geração de planos com IA. |
+| OpenAI SDK | Comunicação com provedores compatíveis com a API da OpenAI. |
 | Pydantic | Validação e estruturação dos dados retornados pela IA. |
-| Langfuse | Observabilidade e acompanhamento das chamadas de IA. |
+| Langfuse | Observabilidade das chamadas de IA quando configurado. |
 | HTML e CSS | Personalização dos componentes visuais da interface. |
 
 ## Arquitetura do projeto
 
-A aplicação foi organizada em módulos para separar as responsabilidades principais do sistema.
+A aplicação é organizada em módulos para separar as responsabilidades principais do sistema.
 
 ```text
 StudyFlow/
-│
 ├── app.py              # Interface e fluxo principal da aplicação
 ├── db.py               # Operações e gerenciamento do banco de dados
-├── ai.py               # Integração com a API da Groq e geração de planos
-│
+├── ai.py               # Integração com o provedor de IA e geração de planos
 ├── requirements.txt    # Dependências do projeto
 ├── .env.example        # Modelo das variáveis de ambiente
 ├── .gitignore          # Arquivos e diretórios ignorados pelo Git
-├── README.MD           # Documentação do projeto
-│
-└── studyflow.db        # Banco de dados SQLite (gerado localmente)
+├── README.md           # Documentação do projeto
+├── .streamlit/
+│   └── config.toml     # Configuração visual do Streamlit
+├── docs/               # Documentação de negócio, requisitos e arquitetura
+└── studyflow.db        # Banco SQLite, criado localmente durante a execução
 ```
 
 ### Responsabilidades dos módulos
 
 **`app.py`**
 
-Responsável pela interface gráfica, navegação entre páginas, cadastro de atividades, apresentação dos dados, interação com o usuário e acionamento das funcionalidades do sistema.
+Responsável pela interface, navegação, cadastro e apresentação das atividades, interação com o usuário, conclusão e reabertura de atividades e acionamento da geração de planos.
 
 **`db.py`**
 
-Responsável pela conexão com o SQLite e pelas operações de persistência, incluindo criação, consulta, exclusão e armazenamento de atividades e planos.
+Responsável pela conexão com o SQLite e pelas operações de persistência, incluindo criação, consulta, conclusão, reabertura e exclusão de atividades, além do armazenamento e consulta de planos.
 
 **`ai.py`**
 
-Responsável pela comunicação com a API da Groq, geração dos planos de estudo e estruturação das respostas utilizando Pydantic.
+Responsável pela comunicação com um provedor compatível com a API da OpenAI, pela geração de planos e pela validação das respostas com Pydantic. O provedor, a URL, o modelo e a chave são configurados por variáveis de ambiente.
 
 ## Banco de dados
 
-O StudyFlow utiliza SQLite para armazenar os dados localmente.
+O StudyFlow utiliza SQLite para armazenar os dados localmente. O arquivo `studyflow.db` é criado na pasta do projeto quando a aplicação é inicializada.
 
 O banco possui duas entidades principais:
 
 ### Atividades
 
-Armazena as informações cadastradas pelo estudante.
+Armazena as informações cadastradas pelo estudante:
 
-Principais informações:
 - Identificador da atividade.
-- Nome.
-- Descrição.
+- Nome e descrição.
 - Prazo.
 - Nível de dificuldade.
+- Data de criação.
+- Data de conclusão, quando concluída.
 
 ### Planos
 
-Armazena os planejamentos gerados pela inteligência artificial.
+Armazena os planejamentos gerados pela inteligência artificial:
 
-Principais informações:
 - Identificador do plano.
 - Identificador da atividade relacionada.
 - Conteúdo do plano.
@@ -136,53 +141,44 @@ Principais informações:
 
 ### Relacionamento
 
-Uma atividade pode possuir um plano associado. O relacionamento utiliza uma chave estrangeira com `ON DELETE CASCADE`, garantindo que os planos relacionados sejam removidos automaticamente quando sua atividade correspondente for excluída.
+Cada plano pertence a uma atividade. O relacionamento utiliza uma chave estrangeira com `ON DELETE CASCADE`, para que os planos relacionados sejam removidos quando a atividade for excluída.
 
-O sistema também verifica a existência de um plano antes de permitir uma nova geração.
+A interface verifica se uma atividade já possui plano antes de oferecer a geração de outro.
 
 ## Inteligência artificial
 
-A geração dos planejamentos é realizada por meio da API da Groq.
+A geração dos planejamentos usa um provedor compatível com a API da OpenAI. A configuração padrão aponta para a API da Groq; os valores podem ser alterados pelas variáveis de ambiente.
 
-O fluxo de funcionamento é:
+O fluxo funciona assim:
 
-1. O estudante cadastra uma atividade com suas informações.
-2. A aplicação envia os dados necessários para o módulo de inteligência artificial.
-3. O módulo `ai.py` realiza a comunicação com a API da Groq.
-4. A resposta é estruturada e validada utilizando Pydantic.
-5. O plano é apresentado ao usuário e armazenado no banco de dados.
-6. O modelo utilizado e o conteúdo gerado são registrados para consulta posterior.
+1. O estudante cadastra uma atividade.
+2. A aplicação oferece a opção de informar preferências e contexto de estudo.
+3. O estudante pode preencher essas informações ou pular essa etapa.
+4. O módulo `ai.py` envia os dados ao provedor configurado.
+5. A resposta é estruturada e validada com Pydantic.
+6. O plano é apresentado ao estudante e armazenado no banco de dados.
+7. O conteúdo e o modelo utilizado ficam disponíveis no histórico.
 
-A utilização do Pydantic permite trabalhar com respostas estruturadas, reduzindo problemas relacionados a formatos inconsistentes de dados.
+O plano inclui análise da atividade, prioridade e justificativa, carga diária sugerida, etapas de execução e recomendações. O tempo total é calculado a partir das etapas validadas.
 
 ## Observabilidade com Langfuse
 
-O projeto possui integração com Langfuse para observabilidade das operações relacionadas à inteligência artificial.
+O projeto pode usar Langfuse para acompanhar chamadas de inteligência artificial. A integração é ativada quando `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY` estão configuradas.
 
-Essa integração permite acompanhar as chamadas realizadas durante a geração dos planos, auxiliando na análise do comportamento da aplicação e no monitoramento das interações com os modelos.
-
-A observabilidade é importante para identificar possíveis falhas, compreender o funcionamento das chamadas e facilitar futuras melhorias na integração com IA.
+A observabilidade ajuda a analisar as chamadas ao modelo, incluindo entradas, saídas, tokens e latência. Se as credenciais não estiverem configuradas, a aplicação usa o SDK da OpenAI sem a integração com Langfuse.
 
 ## Instalação e execução
 
 ### Pré-requisitos
 
-Antes de executar o projeto, certifique-se de possuir:
-
 - Python instalado.
-- Git instalado.
-- Uma chave de API da Groq.
+- Uma chave de API do provedor de IA configurado.
 - Credenciais do Langfuse, caso queira utilizar a observabilidade.
 
 ### 1. Clonar o repositório
 
 ```bash
 git clone https://github.com/guill2049/StudyFlow.git
-```
-
-Entre no diretório:
-
-```bash
 cd StudyFlow
 ```
 
@@ -200,7 +196,7 @@ Ative o ambiente virtual.
 .venv\Scripts\activate
 ```
 
-**Linux:**
+**Linux ou macOS:**
 
 ```bash
 source .venv/bin/activate
@@ -214,17 +210,27 @@ pip install -r requirements.txt
 
 ### 4. Configurar as variáveis de ambiente
 
-Crie um arquivo `.env` a partir do modelo disponibilizado no projeto:
+Crie um arquivo `.env` a partir do modelo:
 
 ```bash
 cp .env.example .env
 ```
 
-No Windows, também é possível copiar o arquivo manualmente.
+No Windows, também é possível copiar o arquivo manualmente. Abra o `.env` e preencha as variáveis necessárias:
 
-Abra o `.env` e preencha as variáveis necessárias com suas próprias credenciais, seguindo os nomes e as instruções presentes no `.env.example`.
+```env
+LLM_API_KEY=sua_chave
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=openai/gpt-oss-20b
 
-Não compartilhe sua chave da Groq ou suas credenciais do Langfuse.
+LANGFUSE_PUBLIC_KEY=
+LANGFUSE_SECRET_KEY=
+LANGFUSE_BASE_URL=https://us.cloud.langfuse.com
+```
+
+`LLM_BASE_URL` e `LLM_MODEL` podem ser ajustados para outro provedor e modelo compatíveis. As credenciais do Langfuse são opcionais.
+
+Não compartilhe sua chave de API nem as credenciais do Langfuse.
 
 ### 5. Executar a aplicação
 
@@ -242,16 +248,14 @@ http://localhost:8501
 
 ## Segurança e boas práticas
 
-Algumas medidas foram adotadas para proteger os dados e melhorar a organização do projeto:
+- Credenciais são configuradas por variáveis de ambiente.
+- O arquivo `.env` está excluído do versionamento pelo `.gitignore`.
+- O banco de dados local está excluído do versionamento.
+- Os dados são validados antes da persistência.
+- As consultas ao SQLite usam parâmetros.
+- O código separa interface, persistência e integração com IA.
 
-- Utilização de variáveis de ambiente para armazenar credenciais.
-- Arquivo `.env` excluído do versionamento por meio do `.gitignore`.
-- Banco de dados local excluído do versionamento.
-- Validação dos dados recebidos antes de sua persistência.
-- Utilização de consultas parametrizadas no SQLite.
-- Separação entre interface, persistência e integração com IA.
-
-**Importante:** nunca publique o arquivo `.env` ou compartilhe credenciais de serviços externos.
+Nunca publique o arquivo `.env` nem compartilhe credenciais de serviços externos.
 
 ## Possíveis evoluções
 
@@ -262,22 +266,22 @@ O StudyFlow possui uma estrutura que permite futuras expansões, como:
 - Edição de atividades cadastradas.
 - Replanejamento de atividades.
 - Notificações sobre prazos próximos.
-- Acompanhamento do progresso de execução dos planos.
+- Acompanhamento do progresso das etapas dos planos.
 - Exportação dos planejamentos.
-- Melhorias na personalização das respostas da inteligência artificial.
+- Personalização adicional das respostas da inteligência artificial.
 
 ## Objetivo acadêmico
 
-O StudyFlow foi desenvolvido como um projeto acadêmico com o propósito de aplicar conhecimentos de programação, desenvolvimento de aplicações, persistência de dados e integração com inteligência artificial.
+O StudyFlow foi desenvolvido como um projeto acadêmico para aplicar conhecimentos de programação, desenvolvimento de aplicações, persistência de dados e integração com inteligência artificial.
 
 Durante seu desenvolvimento, foram trabalhados conceitos de:
 
 - Desenvolvimento de aplicações com Python.
 - Organização modular de código.
-- Manipulação de banco de dados relacionais.
+- Manipulação de bancos de dados relacionais.
 - Validação e estruturação de dados.
 - Integração com APIs externas.
-- Engenharia de prompts e utilização de modelos generativos.
+- Engenharia de prompts e uso de modelos generativos.
 - Observabilidade de aplicações com inteligência artificial.
 - Construção de interfaces e experiência do usuário.
 
