@@ -262,6 +262,35 @@ h1, h2, h3, h4 { color: var(--sf-ink); letter-spacing: -0.02em; }
 .sf-empty { text-align: center; padding: 28px 12px; color: var(--sf-muted); font-size: 0.92rem; }
 .sf-empty b { display: block; color: var(--sf-ink); font-size: 1rem; margin-bottom: 4px; }
 
+/* ----- Boas-vindas / acesso ----- */
+.sf-welcome {
+    max-width: 820px; margin: 8vh auto 0; padding: 42px;
+    border: 1px solid var(--sf-line); border-radius: 24px;
+    background: linear-gradient(145deg, #f7fafa 0%, var(--sf-surface) 100%);
+    box-shadow: 0 18px 50px rgba(31,46,46,0.08);
+}
+.sf-welcome-brand { display: flex; align-items: center; gap: 15px; margin-bottom: 28px; }
+.sf-welcome-logo {
+    width: 54px; height: 54px; display: grid; place-items: center;
+    border-radius: 16px; background: var(--sf-accent); color: var(--sf-ink);
+}
+.sf-welcome-eyebrow {
+    color: var(--sf-accent-dark); font-size: 0.78rem; font-weight: 800;
+    letter-spacing: 0.12em; text-transform: uppercase;
+}
+.sf-welcome h1 { margin: 0; color: var(--sf-ink); font-size: clamp(2rem, 4vw, 3.15rem); line-height: 1.1; }
+.sf-welcome-copy { max-width: 620px; margin-top: 14px; color: var(--sf-muted); font-size: 1.05rem; line-height: 1.7; }
+.sf-welcome-hint {
+    display: flex; align-items: center; gap: 12px; margin-top: 30px;
+    padding: 15px 17px; border: 1px solid var(--sf-line); border-radius: 14px;
+    background: rgba(255,255,255,0.62); color: var(--sf-ink); font-size: 0.92rem;
+}
+.sf-welcome-hint-icon { color: var(--sf-accent-dark); display: flex; }
+@media (max-width: 768px) {
+    .sf-welcome { margin: 3vh auto 0; padding: 26px 22px; }
+    .sf-welcome-copy { font-size: 0.97rem; }
+}
+
 /* ----- Plano de execução ----- */
 .sf-analysis { color: var(--sf-ink); line-height: 1.65; font-size: 0.97rem; }
 .sf-step { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--sf-line); }
@@ -703,15 +732,18 @@ with st.sidebar:
         </div>
     """)
 
-    pagina = st.radio(
-        "Navegação",
-        list(PAGINAS),
-        format_func=lambda p: f":material/{PAGINAS[p]}: {p}",
-        key="pagina",
-        label_visibility="collapsed",
-    )
-
     usuario_atual = st.session_state.get("usuario_autenticado")
+    if usuario_atual:
+        pagina = st.radio(
+            "Navegação",
+            list(PAGINAS),
+            format_func=lambda p: f":material/{PAGINAS[p]}: {p}",
+            key="pagina",
+            label_visibility="collapsed",
+        )
+    else:
+        pagina = None
+
     with st.container(key="login-footer"):
         if usuario_atual:
             nome_usuario = usuario_atual["nome"]
@@ -1405,7 +1437,27 @@ def pagina_historico():
 # ---------- Roteamento ----------
 
 if not st.session_state.get("usuario_autenticado"):
-    cabecalho("Bem-vindo ao StudyFlow", "Entre ou crie uma conta para acessar suas atividades.")
+    render(f"""
+        <section class="sf-welcome">
+            <div class="sf-welcome-brand">
+                <div class="sf-welcome-logo">{svg("book", 28)}</div>
+                <div>
+                    <div class="sf-welcome-eyebrow">StudyFlow</div>
+                    <div style="color:var(--sf-muted);font-size:.88rem">Seu espaço de organização acadêmica</div>
+                </div>
+            </div>
+            <h1>Estude com mais clareza e tranquilidade.</h1>
+            <div class="sf-welcome-copy">
+                Transforme suas atividades em planos de estudo detalhados, acompanhe prazos
+                e organize sua rotina com apoio de inteligência artificial.
+            </div>
+            <div class="sf-welcome-hint">
+                <span class="sf-welcome-hint-icon">{svg("info", 19)}</span>
+                Entre ou crie uma conta pelo botão no rodapé da barra lateral para acessar
+                seu painel, atividades e histórico.
+            </div>
+        </section>
+    """)
 else:
     if pagina == "Painel":
         pagina_painel()
