@@ -104,17 +104,39 @@ h1, h2, h3, h4 { color: var(--sf-ink); letter-spacing: -0.02em; }
     background: var(--sf-ink);
     border-right: none;
 }
+
 [data-testid="stSidebar"] > div:first-child { padding-top: 1.5rem; }
-div[data-testid="stSidebar"] div.st-key-login-footer {
-    position: fixed; left: 0; bottom: 0;
-    width: var(--sidebar-width, 21rem); z-index: 1000;
-    padding: 0.8rem 1rem 1rem; background: var(--sf-ink);
-    box-sizing: border-box; border-top: 1px solid rgba(224,235,235,0.14);
+
+[data-testid="stSidebar"] .st-key-login-footer {
+    position: static;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(224,235,235,0.14);
 }
-div[data-testid="stSidebar"] div.st-key-login-footer button {
+[data-testid="stSidebar"] .st-key-login-footer button {
     border-color: rgba(224,235,235,0.25);
     background: rgba(224,235,235,0.08);
     color: var(--sf-surface);
+}
+[data-testid="stSidebar"] .st-key-login-footer button:hover {
+    border-color: var(--sf-accent);
+    color: var(--sf-accent);
+}
+[data-testid="stSidebar"] .st-key-login-footer button * { color: inherit !important; }
+
+/* Usuário logado: avatar + nome */
+.sf-user {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 10px; min-width: 0;
+}
+.sf-user-avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    background: var(--sf-accent); color: var(--sf-ink);
+    display: grid; place-items: center; font-weight: 800; font-size: 0.9rem;
+}
+.sf-user-name {
+    color: var(--sf-surface); font-weight: 700; font-size: 0.95rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
 .sf-brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 22px; }
@@ -617,21 +639,39 @@ def dialogo_conta():
     modo = st.session_state.get("login_modo", "login")
     if modo == "login":
         st.caption("Entre na sua conta para continuar.")
-        st.text_input("E-mail", placeholder="voce@exemplo.com", key="login_email_visual")
-        st.text_input("Senha", type="password", placeholder="Sua senha", key="login_senha_visual")
-        st.button("Entrar", type="primary", use_container_width=True, key="login_enviar_visual",
-                  help="A autenticação será conectada na próxima etapa.")
+        email = st.text_input("E-mail", placeholder="voce@exemplo.com", key="login_email_visual")
+        senha = st.text_input("Senha", type="password", placeholder="Sua senha", key="login_senha_visual")
+        if st.button("Entrar", type="primary", use_container_width=True, key="login_enviar_visual"):
+            usuario = db.autenticar_usuario(email, senha)
+            if usuario:
+                st.session_state["usuario_autenticado"] = usuario
+                st.session_state["abrir_dialogo_conta"] = False
+                st.session_state["aviso_dados_compartilhados"] = True
+                st.rerun()
+            else:
+                st.error("E-mail ou senha incorretos.")
         if st.button("Ainda não tenho conta · Criar conta", use_container_width=True, key="ir_registro_visual"):
             st.session_state["login_modo"] = "registro"
             st.rerun()
     else:
         st.caption("Crie uma conta para começar.")
-        st.text_input("Nome", placeholder="Seu nome", key="registro_nome_visual")
-        st.text_input("E-mail", placeholder="voce@exemplo.com", key="registro_email_visual")
-        st.text_input("Senha", type="password", placeholder="Mínimo de 10 caracteres", key="registro_senha_visual")
-        st.text_input("Confirmar senha", type="password", placeholder="Digite a senha novamente", key="registro_confirmar_visual")
-        st.button("Criar conta", type="primary", use_container_width=True, key="registro_enviar_visual",
-                  help="O cadastro será conectado na próxima etapa.")
+        nome = st.text_input("Nome", placeholder="Seu nome", key="registro_nome_visual")
+        email = st.text_input("E-mail", placeholder="voce@exemplo.com", key="registro_email_visual")
+        senha = st.text_input("Senha", type="password", placeholder="Mínimo de 10 caracteres", key="registro_senha_visual")
+        confirmar_senha = st.text_input("Confirmar senha", type="password", placeholder="Digite a senha novamente", key="registro_confirmar_visual")
+        if st.button("Criar conta", type="primary", use_container_width=True, key="registro_enviar_visual"):
+            if senha != confirmar_senha:
+                st.error("As senhas não coincidem.")
+            else:
+                try:
+                    db.criar_usuario(nome, email, senha)
+                    usuario = db.autenticar_usuario(email, senha)
+                    st.session_state["usuario_autenticado"] = usuario
+                    st.session_state["abrir_dialogo_conta"] = False
+                    st.session_state["aviso_dados_compartilhados"] = True
+                    st.rerun()
+                except ValueError as erro:
+                    st.error(str(erro))
         if st.button("Já tenho conta · Fazer login", use_container_width=True, key="voltar_login_visual"):
             st.session_state["login_modo"] = "login"
             st.rerun()
@@ -658,8 +698,20 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
+    usuario_atual = st.session_state.get("usuario_autenticado")
     with st.container(key="login-footer"):
-        if st.button("Fazer login", icon=":material/login:", use_container_width=True, key="abrir_login"):
+        if usuario_atual:
+            nome_usuario = usuario_atual["nome"]
+            render(f"""
+                <div class="sf-user">
+                    <div class="sf-user-avatar">{h(nome_usuario[:1].upper())}</div>
+                    <div class="sf-user-name">{h(nome_usuario)}</div>
+                </div>
+            """)
+            if st.button("Sair", icon=":material/logout:", use_container_width=True, key="logout"):
+                st.session_state.pop("usuario_autenticado", None)
+                st.rerun()
+        elif st.button("Fazer login", icon=":material/login:", use_container_width=True, key="abrir_login"):
             st.session_state["login_modo"] = "login"
             st.session_state["abrir_dialogo_conta"] = True
             st.rerun()
@@ -1344,6 +1396,9 @@ elif pagina == "Atividades":
     pagina_atividades()
 else:
     pagina_historico()
+
+if st.session_state.pop("aviso_dados_compartilhados", False):
+    st.warning("A conta foi autenticada, mas os dados ainda não estão isolados por usuário.")
 
 if st.session_state.get("abrir_dialogo_conta", False):
     dialogo_conta()
