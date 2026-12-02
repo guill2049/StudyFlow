@@ -29,6 +29,13 @@ def _migrar(conn):
     colunas = {r["name"] for r in conn.execute("PRAGMA table_info(atividades)")}
     if "concluida_em" not in colunas:
         conn.execute("ALTER TABLE atividades ADD COLUMN concluida_em TEXT")
+    if "usuario_id" not in colunas:
+        conn.execute("DELETE FROM planos")
+        conn.execute("DELETE FROM atividades")
+        conn.execute(
+            "ALTER TABLE atividades ADD COLUMN usuario_id INTEGER "
+            "REFERENCES usuarios(id) ON DELETE CASCADE"
+        )
 
 
 def inicializar():
@@ -115,7 +122,7 @@ def autenticar_usuario(email: str, senha: str) -> dict | None:
 
 # ---------- Atividades (RF01, RF02) ----------
 
-def criar_atividade(nome: str, descricao: str, prazo: str, dificuldade: str) -> int:
+def criar_atividade(usuario_id: int, nome: str, descricao: str, prazo: str, dificuldade: str) -> int:
     # ---------- Validação dos campos ----------
 
     nome = nome.strip()
@@ -161,65 +168,69 @@ def criar_atividade(nome: str, descricao: str, prazo: str, dificuldade: str) -> 
 
     with conectar() as conn:
         cur = conn.execute(
-            "INSERT INTO atividades (nome, descricao, prazo, dificuldade) "
-            "VALUES (?, ?, ?, ?)",
-            (nome, descricao, prazo, dificuldade),
+            "INSERT INTO atividades (usuario_id, nome, descricao, prazo, dificuldade) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (usuario_id, nome, descricao, prazo, dificuldade),
         )
 
         return cur.lastrowid
 
 
-def listar_atividades() -> list[dict]:
+def listar_atividades(usuario_id: int) -> list[dict]:
     with conectar() as conn:
         rows = conn.execute(
-            "SELECT * FROM atividades "
-            "ORDER BY concluida_em IS NOT NULL, prazo ASC, id DESC"
+            "SELECT * FROM atividades WHERE usuario_id = ? "
+            "ORDER BY concluida_em IS NOT NULL, prazo ASC, id DESC", (usuario_id,)
         ).fetchall()
     return [dict(r) for r in rows]
 
 
-def obter_atividade(atividade_id: int) -> dict | None:
+def obter_atividade(atividade_id: int, usuario_id: int) -> dict | None:
     with conectar() as conn:
         row = conn.execute(
-            "SELECT * FROM atividades WHERE id = ?", (atividade_id,)
+            "SELECT * FROM atividades WHERE id = ? AND usuario_id = ?", (atividade_id, usuario_id)
         ).fetchone()
     return dict(row) if row else None
 
 
-def excluir_atividade(atividade_id: int) -> bool:
+def excluir_atividade(atividade_id: int, usuario_id: int) -> bool:
     with conectar() as conn:
         cur = conn.execute(
-            "DELETE FROM atividades WHERE id = ?",
-            (atividade_id,)
+            "DELETE FROM atividades WHERE id = ? AND usuario_id = ?",
+            (atividade_id, usuario_id)
         )
 
         return cur.rowcount > 0
 
 
-def concluir_atividade(atividade_id: int) -> bool:
+def concluir_atividade(atividade_id: int, usuario_id: int) -> bool:
     with conectar() as conn:
         cur = conn.execute(
             "UPDATE atividades SET concluida_em = datetime('now', 'localtime') "
-            "WHERE id = ? AND concluida_em IS NULL",
-            (atividade_id,),
+            "WHERE id = ? AND usuario_id = ? AND concluida_em IS NULL",
+            (atividade_id, usuario_id),
         )
         return cur.rowcount > 0
 
 
-def reabrir_atividade(atividade_id: int) -> bool:
+def reabrir_atividade(atividade_id: int, usuario_id: int) -> bool:
     with conectar() as conn:
         cur = conn.execute(
             "UPDATE atividades SET concluida_em = NULL "
-            "WHERE id = ? AND concluida_em IS NOT NULL",
-            (atividade_id,),
+            "WHERE id = ? AND usuario_id = ? AND concluida_em IS NOT NULL",
+            (atividade_id, usuario_id),
         )
         return cur.rowcount > 0
 
 
 # ---------- Planos (RF05, RF06) ----------
 
-def salvar_plano(atividade_id: int, conteudo_json: str, modelo: str | None = None) -> int:
+def salvar_plano(atividade_id: int, usuario_id: int, conteudo_json: str, modelo: str | None = None) -> int:
     with conectar() as conn:
+        if not conn.execute(
+            "SELECT 1 FROM atividades WHERE id = ? AND usuario_id = ?", (atividade_id, usuario_id)
+        ).fetchone():
+            raise ValueError("Atividade não encontrada para esta conta.")
         cur = conn.execute(
             "INSERT INTO planos (atividade_id, conteudo, modelo) VALUES (?, ?, ?)",
             (atividade_id, conteudo_json, modelo),
@@ -227,7 +238,7 @@ def salvar_plano(atividade_id: int, conteudo_json: str, modelo: str | None = Non
         return cur.lastrowid
 
 
-def listar_planos() -> list[dict]:
+def listar_planos(usuario_id: int) -> list[dict]:
     with conectar() as conn:
         rows = conn.execute(
             """
@@ -235,22 +246,24 @@ def listar_planos() -> list[dict]:
                    p.modelo, p.criado_em
             FROM planos p
             JOIN atividades a ON a.id = p.atividade_id
+            WHERE a.usuario_id = ?
             ORDER BY p.id DESC
-            """
+            """, (usuario_id,)
         ).fetchall()
     return [dict(r) for r in rows]
 
 
-def atividade_tem_plano(atividade_id: int) -> bool:
+def atividade_tem_plano(atividade_id: int, usuario_id: int) -> bool:
     with conectar() as conn:
         resultado = conn.execute(
             """
             SELECT 1
             FROM planos
-            WHERE atividade_id = ?
+            JOIN atividades a ON a.id = planos.atividade_id
+            WHERE planos.atividade_id = ? AND a.usuario_id = ?
             LIMIT 1
             """,
-            (atividade_id,)
+            (atividade_id, usuario_id)
         ).fetchone()
 
     return resultado is not None

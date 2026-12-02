@@ -538,6 +538,15 @@ def ir_para(pagina: str):
     st.session_state["pagina"] = pagina
 
 
+def limpar_estado_usuario():
+    """Remove dados temporários associados à conta da sessão atual."""
+    for chave in (
+        "plano_atual", "mensagem_plano_gerado", "intake_plano",
+        "confirmar_exclusao", "atividade_com_plano", "aviso_dados_compartilhados",
+    ):
+        st.session_state.pop(chave, None)
+
+
 def cabecalho(titulo: str, subtitulo: str):
     render(
         f'<div class="sf-page-title">{h(titulo)}</div>'
@@ -644,6 +653,9 @@ def dialogo_conta():
         if st.button("Entrar", type="primary", use_container_width=True, key="login_enviar_visual"):
             usuario = db.autenticar_usuario(email, senha)
             if usuario:
+                usuario_anterior = st.session_state.get("usuario_autenticado")
+                if not usuario_anterior or usuario_anterior["id"] != usuario["id"]:
+                    limpar_estado_usuario()
                 st.session_state["usuario_autenticado"] = usuario
                 st.session_state["abrir_dialogo_conta"] = False
                 st.session_state["aviso_dados_compartilhados"] = True
@@ -666,6 +678,7 @@ def dialogo_conta():
                 try:
                     db.criar_usuario(nome, email, senha)
                     usuario = db.autenticar_usuario(email, senha)
+                    limpar_estado_usuario()
                     st.session_state["usuario_autenticado"] = usuario
                     st.session_state["abrir_dialogo_conta"] = False
                     st.session_state["aviso_dados_compartilhados"] = True
@@ -709,6 +722,7 @@ with st.sidebar:
                 </div>
             """)
             if st.button("Sair", icon=":material/logout:", use_container_width=True, key="logout"):
+                limpar_estado_usuario()
                 st.session_state.pop("usuario_autenticado", None)
                 st.rerun()
         elif st.button("Fazer login", icon=":material/login:", use_container_width=True, key="abrir_login"):
@@ -723,12 +737,12 @@ with st.sidebar:
 
 def pagina_painel():
 
-    atividades = db.listar_atividades()
+    atividades = db.listar_atividades(st.session_state["usuario_autenticado"]["id"])
 
     if st.session_state.pop("mensagem_plano_gerado", False):
         alerta("ok", "Plano gerado e salvo com sucesso!")
 
-    planos = db.listar_planos()
+    planos = db.listar_planos(st.session_state["usuario_autenticado"]["id"])
     hoje = date.today()
 
     nomes_com_plano = {p["atividade"] for p in planos}
@@ -1014,7 +1028,7 @@ def pagina_atividades():
             else:
                 try:
                     atividade_id = db.criar_atividade(
-                        nome,
+                        st.session_state["usuario_autenticado"]["id"], nome,
                         descricao,
                         prazo.isoformat(),
                         dificuldade
@@ -1033,7 +1047,7 @@ def pagina_atividades():
 
     intake = st.session_state.get("intake_plano")
     if intake:
-        atividade_intake = db.obter_atividade(intake["atividade_id"])
+        atividade_intake = db.obter_atividade(intake["atividade_id"], st.session_state["usuario_autenticado"]["id"])
         if not atividade_intake:
             st.session_state.pop("intake_plano", None)
         else:
@@ -1064,7 +1078,7 @@ def pagina_atividades():
                     with st.spinner("A IA está preparando seu plano..."):
                         try:
                             plano, modelo = gerar_plano(atividade_intake, preferencias)
-                            db.salvar_plano(intake["atividade_id"], plano.model_dump_json(ensure_ascii=False), modelo)
+                            db.salvar_plano(intake["atividade_id"], st.session_state["usuario_autenticado"]["id"], plano.model_dump_json(ensure_ascii=False), modelo)
                             st.session_state["plano_atual"] = {
                                 "atividade": atividade_intake["nome"],
                                 "plano": plano.model_dump(),
@@ -1078,8 +1092,8 @@ def pagina_atividades():
 
     # ---------- Listagem ----------
 
-    atividades = db.listar_atividades()
-    nomes_com_plano = {p["atividade"] for p in db.listar_planos()}
+    atividades = db.listar_atividades(st.session_state["usuario_autenticado"]["id"])
+    nomes_com_plano = {p["atividade"] for p in db.listar_planos(st.session_state["usuario_autenticado"]["id"])}
 
     st.write("")
     render('<div class="sf-card-title" style="font-size:1.25rem">Minhas atividades</div>')
@@ -1139,7 +1153,7 @@ def pagina_atividades():
 
                     col_gerar, col_concluir, col_excluir, _ = st.columns([1.5, 1.3, 1.2, 1.7])
 
-                    tem_plano = db.atividade_tem_plano(atividade["id"])
+                    tem_plano = db.atividade_tem_plano(atividade["id"], st.session_state["usuario_autenticado"]["id"])
 
                     gerar = col_gerar.button(
                         label="Plano já gerado" if tem_plano else "Gerar plano com IA",
@@ -1192,7 +1206,7 @@ def pagina_atividades():
                 # ---------- Geração do plano ----------
 
                 if gerar:
-                    if db.atividade_tem_plano(atividade["id"]):
+                    if db.atividade_tem_plano(atividade["id"], st.session_state["usuario_autenticado"]["id"]):
                         st.session_state["atividade_com_plano"] = atividade["id"]
                         st.rerun()
 
@@ -1210,7 +1224,7 @@ def pagina_atividades():
                             )
 
                             db.salvar_plano(
-                                atividade["id"],
+                                atividade["id"], st.session_state["usuario_autenticado"]["id"],
                                 conteudo,
                                 modelo
                             )
@@ -1243,10 +1257,10 @@ def pagina_atividades():
                 if alternar_conclusao:
 
                     if concluida:
-                        db.reabrir_atividade(atividade["id"])
+                        db.reabrir_atividade(atividade["id"], st.session_state["usuario_autenticado"]["id"])
                         st.toast("Atividade reaberta.")
                     else:
-                        db.concluir_atividade(atividade["id"])
+                        db.concluir_atividade(atividade["id"], st.session_state["usuario_autenticado"]["id"])
                         st.toast("Atividade concluída. Bom trabalho!")
 
                     st.rerun()
@@ -1265,7 +1279,7 @@ def pagina_atividades():
 
                 if confirmar:
 
-                    removida = db.excluir_atividade(atividade["id"])
+                    removida = db.excluir_atividade(atividade["id"], st.session_state["usuario_autenticado"]["id"])
 
                     if removida:
 
@@ -1325,7 +1339,7 @@ def pagina_historico():
         "Consulte os planos de estudo que você já gerou.",
     )
 
-    planos = db.listar_planos()
+    planos = db.listar_planos(st.session_state["usuario_autenticado"]["id"])
 
     if not planos:
 
@@ -1390,12 +1404,15 @@ def pagina_historico():
 
 # ---------- Roteamento ----------
 
-if pagina == "Painel":
-    pagina_painel()
-elif pagina == "Atividades":
-    pagina_atividades()
+if not st.session_state.get("usuario_autenticado"):
+    cabecalho("Bem-vindo ao StudyFlow", "Entre ou crie uma conta para acessar suas atividades.")
 else:
-    pagina_historico()
+    if pagina == "Painel":
+        pagina_painel()
+    elif pagina == "Atividades":
+        pagina_atividades()
+    else:
+        pagina_historico()
 
 if st.session_state.pop("aviso_dados_compartilhados", False):
     st.warning("A conta foi autenticada, mas os dados ainda não estão isolados por usuário.")
