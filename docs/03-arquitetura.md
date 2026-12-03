@@ -4,7 +4,7 @@ Este documento descreve **como os componentes técnicos se organizam e se comuni
 
 **Versão do Documento:** 1.0  
 **Data:** 01/12/2026  
-**Escopo:** Arquitetura Atual (`v1.0`) e Diretrizes Evolutivas (`v2.0`)  
+**Escopo:** Aplicação local e implantação atual no Streamlit Community Cloud; evoluções futuras
 
 ---
 
@@ -15,6 +15,8 @@ O **StudyFlow** adota uma arquitetura **monolítica modular em 3 camadas**, exec
 A capacidade de IA escolhida é **GenAI**: um LLM gera texto novo (o plano de estudo) a partir dos dados da atividade e de um prompt. Classificação não é usada para gerar o plano. Validações de campos, regras de prioridade e cálculos determinísticos são responsabilidades complementares da aplicação.
 
 Essa escolha prioriza simplicidade operacional, zero infraestrutura externa obrigatória de banco de dados e separação clara de responsabilidades entre apresentação, persistência e inteligência artificial.
+
+A aplicação está publicada em [studyflow-ai-app.streamlit.app](https://studyflow-ai-app.streamlit.app/). O contêiner hospedado ainda usa `studyflow.db` local. O Streamlit Community Cloud não garante persistência dos arquivos locais; os dados devem ser tratados como sujeitos a perda até a migração para armazenamento externo persistente.
 
 ```mermaid
 flowchart LR
@@ -39,7 +41,7 @@ flowchart LR
 | **Validação e Contratos** | Pydantic (`BaseModel`, `Field`) | Definição e validação estrita do schema JSON retornado pela IA (`Plano`, `Etapa`). |
 | **Cliente LLM** | `openai` SDK | Comunicação padronizada com Groq (`https://api.groq.com/openai/v1`) ou outro provedor OpenAI-compatível. |
 | **Observabilidade** | Langfuse (`langfuse.openai`) | Cliente instrumentado quando as chaves pública e secreta estão configuradas; a chamada recebe nome e metadados (`atividade_id`, `dificuldade`), e a aplicação tenta descarregar os eventos ao final. |
-| **Configuração** | `python-dotenv` + `.streamlit/config.toml` | Carregamento de variáveis sensíveis (`.env`) e tema fixo da interface. |
+| **Configuração** | `python-dotenv` local; Secrets do Community Cloud em produção | Configuração local pelo `.env`; segredos da implantação devem ficar nas configurações do app, nunca no repositório. O código usa variáveis de ambiente (`os.getenv`), portanto a disponibilidade das chaves no ambiente Cloud deve ser confirmada. |
 
 ---
 
@@ -194,5 +196,6 @@ erDiagram
 
 ## 6. Estratégia de Evolução e Implantação
 
-1. **Curto Prazo (Local / Acadêmico — Etapas 2 e 3):** Manter SQLite com migrações incrementais em `_migrar()`, preservando compatibilidade retroativa com planos JSON já gravados no formato `v1.0`.
-2. **Médio Prazo (Deploy Web Compartilhado):** Publicação em Streamlit Community Cloud ou container Docker (`uvicorn`/Streamlit), migrando SQLite local para PostgreSQL (Supabase/Neon) e adicionando camada de autenticação por usuário (`user_id` nas tabelas `atividades` e `mensagens_chat`).
+1. **Implantação atual:** Streamlit Community Cloud; manter segredos nas configurações do app e validar a disponibilidade das variáveis de ambiente usadas pela integração LLM.
+2. **Próxima evolução operacional:** substituir o arquivo SQLite local por banco persistente (por exemplo, PostgreSQL gerenciado) antes de depender do Cloud para retenção duradoura de contas, atividades e planos.
+3. **Evoluções de produto:** implementar progresso por etapa, chat contínuo e replanejamento conforme PRD; hospedagem já está ativa.

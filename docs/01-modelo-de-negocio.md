@@ -75,7 +75,7 @@ flowchart TB
 
 ## 5. Estratégia de Monetização (Modelo Futuro)
 
-Embora a versão atual (`v1.0`) seja um projeto acadêmico local e gratuito (BYOK — *Bring Your Own Key* via `.env`), o modelo de negócio comporta evolução direta para SaaS educacional:
+Embora a versão atual seja um projeto acadêmico gratuito publicado no Streamlit Community Cloud, o modelo de negócio comporta evolução direta para SaaS educacional. Localmente usa `.env`; na implantação, as credenciais devem ser mantidas nos Secrets do provedor:
 
 | Plano | Público | Recursos Incluídos | Modelo de Cobrança |
 |---|---|---|---|

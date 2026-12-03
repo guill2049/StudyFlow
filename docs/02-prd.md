@@ -5,7 +5,7 @@ Este PRD registra **o que o StudyFlow deve oferecer**: objetivos do produto, esc
 **Versão do Documento:** 1.0  
 **Data:** 01/12/2026  
 **Produto:** StudyFlow  
-**Status:** versão local com contas e isolamento por usuário | evoluções de progresso e chat planejadas
+**Status:** versão local e publicada no Streamlit Community Cloud, com contas e isolamento por usuário | evoluções de progresso e chat planejadas
 
 ---
 

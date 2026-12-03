@@ -21,7 +21,15 @@ O **StudyFlow** é uma aplicação desenvolvida para auxiliar estudantes na orga
 
 A aplicação permite cadastrar atividades, definir prazos e níveis de dificuldade, acompanhar sua conclusão e utilizar inteligência artificial para gerar planos de execução personalizados.
 
-O estudante pode informar suas preferências e seu contexto de estudo para orientar a geração do plano. Os dados são armazenados localmente em SQLite, e a aplicação usa um provedor compatível com a API da OpenAI — Groq por padrão — para gerar os planejamentos.
+O estudante pode informar suas preferências e seu contexto de estudo para orientar a geração do plano. A aplicação usa SQLite para os dados e um provedor compatível com a API da OpenAI — Groq por padrão — para gerar os planejamentos.
+
+## Aplicação publicada
+
+A versão atual está disponível no [Streamlit Community Cloud](https://studyflow-ai-app.streamlit.app/).
+
+O app continua usando o arquivo local `studyflow.db`. O Community Cloud não garante que arquivos locais persistam entre reinicializações ou ciclos de vida do app; portanto, os dados podem ser perdidos. Para uso duradouro, migre para um banco externo persistente antes de tratar o ambiente hospedado como armazenamento confiável. [Documentação do Streamlit sobre conexão a dados](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data).
+
+As credenciais de produção devem ser configuradas nas definições/Secrets do app no Streamlit Community Cloud, nunca em commits ou no `.env.example`. A configuração local continua usando `.env`. Consulte [Secrets no Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management). O código atual lê as variáveis por `os.getenv`/`python-dotenv`; confirme que as chaves do provedor LLM estão disponíveis como variáveis de ambiente no ambiente hospedado.
 
 O aplicativo oferece criação de conta, login e logout. As senhas são armazenadas como hashes PBKDF2, o acesso às páginas de dados exige autenticação e atividades/planos são filtrados pelo usuário. O login limita tentativas inválidas a cinco por e-mail em uma janela de 15 minutos.
 
@@ -82,7 +90,7 @@ O aplicativo oferece criação de conta, login e logout. As senhas são armazena
 |---|---|
 | Python | Linguagem principal da aplicação. |
 | Streamlit | Construção da interface e interação com o usuário. |
-| SQLite | Armazenamento local de atividades e planos. |
+| SQLite | Armazenamento de atividades e planos no arquivo `studyflow.db` (localmente e no contêiner hospedado; o Cloud não garante persistência do arquivo). |
 | Groq API | Provedor padrão para geração de planos com IA. |
 | OpenAI SDK | Comunicação com provedores compatíveis com a API da OpenAI. |
 | Pydantic | Validação e estruturação dos dados retornados pela IA. |
@@ -177,7 +185,7 @@ O projeto pode usar Langfuse para acompanhar chamadas de inteligência artificia
 
 A observabilidade ajuda a analisar as chamadas ao modelo, incluindo entradas, saídas, tokens e latência. Se as credenciais não estiverem configuradas, a aplicação usa o SDK da OpenAI sem a integração com Langfuse.
 
-## Instalação e execução
+## Instalação e execução local
 
 ### Pré-requisitos
 
@@ -264,6 +272,7 @@ http://localhost:8501
 - Senhas nunca são armazenadas em texto puro; são derivadas com PBKDF2 e salt aleatório.
 - As atividades pertencem a um usuário; a migração descarta registros legados sem proprietário identificável.
 - A migração que adiciona propriedade por usuário apaga atividades e planos antigos cuja conta proprietária não pode ser determinada. Faça backup de `studyflow.db` antes de atualizar uma instalação com dados importantes.
+- O arquivo SQLite no Community Cloud não deve ser considerado armazenamento persistente; use um serviço de banco externo para dados que precisem sobreviver reinicializações.
 - Os dados são validados antes da persistência.
 - As consultas ao SQLite usam parâmetros.
 - O código separa interface, persistência e integração com IA.

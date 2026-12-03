@@ -86,13 +86,13 @@ As datas de planejamento, organização e desenvolvimento não foram lembradas/r
 
 **Critérios de conclusão:** conversas podem ser retomadas; a IA recebe contexto correto; o usuário confirma antes de ativar uma nova versão; versões anteriores permanecem consultáveis.
 
-### Fase 4 — Preparação para uso compartilhado (opcional)
+### Fase 4 — Persistência e operação hospedada (pendente)
 
-**Objetivo:** avaliar a passagem de aplicação local para serviço compartilhado, somente se fizer parte do escopo do grupo.
+**Objetivo:** tornar confiável a retenção dos dados e a configuração operacional da versão já publicada no Streamlit Community Cloud.
 
-**Atividades para decisão:** escolha de hospedagem, banco de dados apropriado ao ambiente, estratégia de deploy, limites de uso da API, backup e política de privacidade. Autenticação e isolamento por usuário já estão implementados localmente.
+**Atividades:** migrar `studyflow.db` para banco persistente externo; confirmar configuração de Secrets/variáveis do app; definir backup, limites de uso da API e política de privacidade. Autenticação e isolamento por usuário já estão implementados.
 
-**Critério de entrada:** decisão explícita do grupo sobre público, hospedagem e responsabilidades operacionais. Esta fase não é pré-requisito para concluir a versão acadêmica local.
+**Critério de conclusão:** dados persistem fora do filesystem efêmero do contêiner, credenciais ficam na configuração segura do provedor e há procedimento de backup.
 
 ## 4. Prioridade sugerida
 
@@ -102,7 +102,7 @@ As datas de planejamento, organização e desenvolvimento não foram lembradas/r
 | P1 | Fase 1 — confiabilidade e observabilidade | Reduz risco antes de ampliar as chamadas de IA. |
 | P1 | Fase 2 — persistência do progresso | Completa o acompanhamento das etapas. |
 | P2 | Fase 3 — chat e replanejamento | Amplia a interação além da coleta inicial de preferências. |
-| P3 | Fase 4 — uso compartilhado | Só avançar se houver necessidade de deploy multiusuário. |
+| P1 | Fase 4 — persistência hospedada | Evita perda de dados no ambiente Cloud e completa a operação da versão publicada. |
 
 ## 5. Dependências e decisões em aberto
 
