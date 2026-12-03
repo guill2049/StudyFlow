@@ -681,7 +681,9 @@ def dialogo_conta():
         senha = st.text_input("Senha", type="password", placeholder="Sua senha", key="login_senha_visual")
         if st.button("Entrar", type="primary", use_container_width=True, key="login_enviar_visual"):
             usuario = db.autenticar_usuario(email, senha)
-            if usuario:
+            if usuario and usuario.get("bloqueado"):
+                st.error("Muitas tentativas de acesso. Aguarde 15 minutos antes de tentar novamente.")
+            elif usuario:
                 usuario_anterior = st.session_state.get("usuario_autenticado")
                 if not usuario_anterior or usuario_anterior["id"] != usuario["id"]:
                     limpar_estado_usuario()

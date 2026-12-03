@@ -3,6 +3,7 @@ import sqlite3
 import hashlib
 import hmac
 import secrets
+from datetime import timedelta
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import date, datetime
@@ -10,6 +11,8 @@ from datetime import date, datetime
 DB_PATH = Path(__file__).parent / "studyflow.db"
 DIFICULDADES = ("Fácil", "Média", "Difícil")
 ITERACOES_SENHA = 600_000
+MAX_TENTATIVAS_LOGIN = 5
+JANELA_LOGIN_MINUTOS = 15
 
 
 @contextmanager
@@ -70,6 +73,11 @@ def inicializar():
                 senha_hash TEXT NOT NULL,
                 criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
             );
+
+            CREATE TABLE IF NOT EXISTS tentativas_login (
+                email TEXT NOT NULL,
+                tentativa_em TEXT NOT NULL DEFAULT (datetime('now'))
+            );
             """
         )
         _migrar(conn)
@@ -102,22 +110,35 @@ def criar_usuario(nome: str, email: str, senha: str) -> int:
 
 
 def autenticar_usuario(email: str, senha: str) -> dict | None:
+    email = email.strip().lower()
     with conectar() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "DELETE FROM tentativas_login WHERE tentativa_em < datetime('now', ?)",
+            (f"-{JANELA_LOGIN_MINUTOS} minutes",),
+        )
+        tentativas = conn.execute(
+            "SELECT COUNT(*) FROM tentativas_login WHERE email = ?", (email,)
+        ).fetchone()[0]
+        if tentativas >= MAX_TENTATIVAS_LOGIN:
+            return {"bloqueado": True, "minutos": JANELA_LOGIN_MINUTOS}
         row = conn.execute(
             "SELECT id, nome, email, senha_hash FROM usuarios WHERE email = ? COLLATE NOCASE",
-            (email.strip(),),
+            (email,),
         ).fetchone()
-    if not row:
+        valido = False
+        if row:
+            algoritmo, iteracoes, salt_hex, hash_esperado = row["senha_hash"].split("$", 3)
+            if algoritmo == "pbkdf2_sha256":
+                hash_atual = hashlib.pbkdf2_hmac(
+                    "sha256", senha.encode("utf-8"), bytes.fromhex(salt_hex), int(iteracoes)
+                ).hex()
+                valido = hmac.compare_digest(hash_atual, hash_esperado)
+        if valido:
+            conn.execute("DELETE FROM tentativas_login WHERE email = ?", (email,))
+            return {"id": row["id"], "nome": row["nome"], "email": row["email"]}
+        conn.execute("INSERT INTO tentativas_login (email) VALUES (?)", (email,))
         return None
-    algoritmo, iteracoes, salt_hex, hash_esperado = row["senha_hash"].split("$", 3)
-    if algoritmo != "pbkdf2_sha256":
-        return None
-    hash_atual = hashlib.pbkdf2_hmac(
-        "sha256", senha.encode("utf-8"), bytes.fromhex(salt_hex), int(iteracoes)
-    ).hex()
-    if not hmac.compare_digest(hash_atual, hash_esperado):
-        return None
-    return {"id": row["id"], "nome": row["nome"], "email": row["email"]}
 
 
 # ---------- Atividades (RF01, RF02) ----------
