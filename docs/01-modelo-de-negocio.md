@@ -64,7 +64,7 @@ flowchart TB
         VP["<b>Proposta de Valor</b><br/>• Transformar tarefas acadêmicas em planos acionáveis com IA<br/>• Priorização por prazo e dificuldade<br/>• Clareza de etapas, metas e recursos<br/>• Interação contínua para adaptar o estudo"]
         CR["<b>Relacionamento</b><br/>• Autoatendimento intuitivo<br/>• Coleta inicial de preferências antes da geração<br/>• Assistente IA contínuo como evolução futura"]
         CS["<b>Segmentos de Clientes</b><br/>• Universitários e pós-graduandos<br/>• Vestibulandos e concurseiros<br/>• Instituições de ensino (B2B)"]
-        KR["<b>Recursos-Chave</b><br/>• Motor de geração estruturada (ai.py + Pydantic)<br/>• Banco de histórico e atividades<br/>• Telemetria Langfuse para qualidade"]
+        KR["<b>Recursos-Chave</b><br/>• Motor de geração estruturada (ai.py + Pydantic)<br/>• Contas e dados isolados por usuário<br/>• Banco de histórico e atividades<br/>• Telemetria Langfuse para qualidade"]
         CH["<b>Canais</b><br/>• Aplicação Web (Streamlit / Cloud)<br/>• Repositório GitHub & Comunidades<br/>• Parcerias universitárias"]
         C["<b>Estrutura de Custos</b><br/>• Consumo de tokens de API LLM<br/>• Hospedagem Web + Banco em nuvem<br/>• Observabilidade e monitoramento"]
         R["<b>Fontes de Receita</b><br/>• Freemium (limite de planos/mês)<br/>• Assinatura Pro (IA interativa + replanejamento)<br/>• Licenciamento Institucional (B2B)"]

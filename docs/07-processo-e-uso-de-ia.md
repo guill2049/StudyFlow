@@ -29,6 +29,7 @@ Essa sequência é um resumo do histórico versionado, não uma descrição comp
 | Python | Linguagem principal e lógica da aplicação. |
 | Streamlit | Interface web, navegação, formulários e estado da sessão. |
 | SQLite (`sqlite3`) | Persistência local de atividades e planos. |
+| PBKDF2-SHA256 (`hashlib`) | Derivação segura de hashes de senha com salt aleatório para contas. |
 | SDK `openai` | Cliente para chamadas a endpoints compatíveis com a API OpenAI. |
 | Groq | Provedor padrão configurado pela URL `https://api.groq.com/openai/v1`; o modelo padrão configurado é `openai/gpt-oss-20b`. |
 | Pydantic | Validação dos dados estruturados retornados pelo modelo. |
@@ -36,6 +37,8 @@ Essa sequência é um resumo do histórico versionado, não uma descrição comp
 | `python-dotenv` | Leitura de configurações a partir de `.env`. |
 | HTML, CSS e SVG inline | Personalização visual da interface. |
 | Git | Histórico de alterações e documentação das etapas versionadas. |
+
+O fluxo de contas inclui cadastro, login/logout, bloqueio de tentativas inválidas e isolamento de atividades/planos por usuário. A recuperação de senha foi retirada do escopo desta versão.
 
 ### Ferramentas de IA utilizadas pela equipe
 

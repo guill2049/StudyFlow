@@ -21,7 +21,7 @@ A solução de IA é **generativa (GenAI)**: o LLM produz um plano textual estru
 ```text
 StudyFlow/
 ├── app.py                   # Interface Streamlit, CSS/SVG, estado de sessão e roteamento
-├── db.py                    # Persistência SQLite, validações de domínio e migrações
+├── db.py                    # Persistência SQLite, contas, tentativas de login e isolamento de dados
 ├── ai.py                    # Cliente LLM (Groq/OpenAI), schemas Pydantic e Langfuse
 ├── .streamlit/config.toml   # Tema base claro e paleta primária do Streamlit
 ├── .env.example             # Contrato de variáveis de ambiente
@@ -36,22 +36,21 @@ StudyFlow/
 
 - **Banco:** `studyflow.db` na raiz do projeto (`DB_PATH`).
 - **Gerenciador de conexão `conectar()`:** abre conexão `sqlite3.connect` com `row_factory = sqlite3.Row`, habilita `PRAGMA foreign_keys = ON`, realiza `commit()` ao fim do bloco e fecha a conexão em `finally`.
-- **Inicialização e migração (`inicializar()`, `_migrar(conn)`):** cria tabelas `atividades` e `planos` se não existirem e verifica via `PRAGMA table_info(atividades)` se a coluna `concluida_em` existe, aplicando `ALTER TABLE` de forma idempotente.
+- **Inicialização e migração (`inicializar()`, `_migrar(conn)`):** cria tabelas de usuários, tentativas de login, atividades e planos; adiciona `concluida_em` e `usuario_id` quando necessário. Ao adicionar `usuario_id`, apaga atividades/planos legados sem proprietário verificável, cria índice e triggers que exigem proprietário.
+- **Contas:** `criar_usuario` valida nome/e-mail/senha e armazena hash PBKDF2-SHA256 com salt aleatório. `autenticar_usuario` valida credenciais e registra falhas no SQLite, bloqueando após cinco tentativas na janela móvel de 15 minutos.
+- **Isolamento:** operações de atividades e planos recebem `usuario_id`; consultas e mutações verificam o proprietário.
 
 #### Interfaces Públicas de `db.py`
 
 | Função | Assinatura / Retorno | Responsabilidade e Regras |
 |---|---|---|
 | `inicializar()` | `-> None` | Cria schema inicial e executa `_migrar(conn)`. |
-| `criar_atividade(nome, descricao, prazo, dificuldade)` | `-> int` | Faz `strip()`, valida tamanho (`nome` 3–80, `descricao` 10–1000), valida data ISO (`>= date.today()`) e `dificuldade in DIFICULDADES`, insere e retorna `lastrowid`. |
-| `listar_atividades()` | `-> list[dict]` | Ordena por `concluida_em IS NOT NULL`, `prazo ASC`, `id DESC`. |
-| `obter_atividade(atividade_id)` | `-> dict \| None` | Busca uma atividade específica pelo `id`. |
-| `excluir_atividade(atividade_id)` | `-> bool` | Remove atividade (`ON DELETE CASCADE` apaga planos vinculados). |
-| `concluir_atividade(atividade_id)` | `-> bool` | Preenche `concluida_em` com `datetime('now', 'localtime')` se ainda nula. |
-| `reabrir_atividade(atividade_id)` | `-> bool` | Limpa `concluida_em` (`NULL`) se concluída. |
-| `salvar_plano(atividade_id, conteudo_json, modelo)` | `-> int` | Insere JSON do plano e nome do modelo na tabela `planos`. |
-| `listar_planos()` | `-> list[dict]` | Faz `JOIN` com `atividades` retornando `id, atividade_id, atividade, conteudo, modelo, criado_em` em ordem decrescente de `id`. |
-| `atividade_tem_plano(atividade_id)` | `-> bool` | Consulta existência (`SELECT 1 ... LIMIT 1`) para bloquear duplicidade na v1.0. |
+| `criar_usuario(nome, email, senha)` / `autenticar_usuario(email, senha)` | `-> int` / `-> dict \| None` | Cadastro com hash PBKDF2 e autenticação com limite persistido de falhas. |
+| `criar_atividade(usuario_id, nome, descricao, prazo, dificuldade)` | `-> int` | Valida campos e insere a atividade com proprietário obrigatório. |
+| `listar_atividades(usuario_id)` / `obter_atividade(id, usuario_id)` | lista / dict opcional | Retornam apenas atividades pertencentes à conta. |
+| `excluir_atividade(id, usuario_id)` / `concluir_atividade(id, usuario_id)` / `reabrir_atividade(id, usuario_id)` | `-> bool` | Mutam somente atividades da conta informada. |
+| `salvar_plano(atividade_id, usuario_id, conteudo_json, modelo)` | `-> int` | Confirma que a atividade pertence ao usuário antes de salvar o plano. |
+| `listar_planos(usuario_id)` / `atividade_tem_plano(id, usuario_id)` | lista / bool | Retornam ou verificam planos somente no escopo da conta. |
 
 ---
 

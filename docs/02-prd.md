@@ -5,7 +5,7 @@ Este PRD registra **o que o StudyFlow deve oferecer**: objetivos do produto, esc
 **Versão do Documento:** 1.0  
 **Data:** 01/12/2026  
 **Produto:** StudyFlow  
-**Status:** v1.0 em produção local | v2.0 planejada (Etapas 2 e 3)  
+**Status:** versão local com contas e isolamento por usuário | evoluções de progresso e chat planejadas
 
 ---
 
@@ -32,7 +32,8 @@ Na versão atual, a integração usa um endpoint compatível com a API OpenAI, c
 
 | Módulo / Capacidade | Estado Atual (`v1.0` implementado) | Evolução Planejada (`v2.0` — Etapas 2 e 3) |
 |---|---|---|
-| **Gestão de Atividades** | Cadastro com nome, descrição, prazo e dificuldade (`Fácil`, `Média`, `Difícil`), listagem ordenada, conclusão/reabertura e exclusão com confirmação em cascata. | Edição de atividades existentes, filtros por status/dificuldade e contexto adicional opcional (tempo disponível/dia). |
+| **Contas e acesso** | Cadastro, login/logout, hash de senha, limite de tentativas, acesso às páginas protegido e dados filtrados por usuário. | Recuperação de senha e preparação específica para hospedagem, se necessárias. |
+| **Gestão de Atividades** | Cadastro com nome, descrição, prazo e dificuldade (`Fácil`, `Média`, `Difícil`), listagem ordenada, conclusão/reabertura e exclusão com confirmação em cascata, sempre no escopo do usuário autenticado. | Edição de atividades existentes, filtros por status/dificuldade e contexto adicional opcional. |
 | **Geração de Planos com GenAI** | Após cadastro, coleta opcional de preferências em uma pergunta inicial e gera plano detalhado via LLM, com saída JSON validada por Pydantic. | Conversa adaptativa para aprofundar preferências e ajustar planos posteriormente. |
 | **Acompanhamento de Execução** | Conclusão no nível da atividade inteira (`concluida_em`). | Progresso granular por etapa do plano (marcar etapas concluídas, barra de progresso do plano). |
 | **Interação Usuário–IA** | Uma pergunta inicial coleta preferências após o cadastro; o usuário pode responder ou pular. Não há histórico conversacional nem perguntas de acompanhamento. | Chat contextualizado por atividade/plano, ações rápidas e replanejamento versionado. |
@@ -55,6 +56,8 @@ Os códigos `RF01`, `RF02`, `RF05` e `RF06` preservam a rastreabilidade já adot
 | **RF07** | Plano Estruturado Detalhado | Gerar justificativa de prioridade e etapas com objetivo, passo a passo, subtarefas, método, critério de conclusão e recursos/termos de busca, sem inventar URLs ou referências. | `ai.Plano`, `ai.Etapa`, `app.exibir_plano` |
 | **RF09** | Visualização Clara do Plano | Exibir tempo total, prioridade, justificativa, ritmo sugerido e detalhes hierarquizados das etapas. | `app.exibir_plano` |
 | **RF15** | Coleta Inicial de Preferências | Após cadastrar atividade, apresentar pergunta sobre rotina, materiais e preferências; permitir responder ou pular. A resposta é usada na geração e não fica salva como histórico conversacional. | `app.pagina_atividades`, `ai.gerar_plano` |
+| **RF16** | Cadastro e Autenticação | Permitir criar conta, entrar e sair; armazenar senha apenas como hash PBKDF2 e proteger as páginas de dados contra acesso sem sessão autenticada. | `db.criar_usuario`, `db.autenticar_usuario`, `app.dialogo_conta` |
+| **RF17** | Isolamento e Limite de Login | Restringir operações de atividades e planos ao usuário autenticado e bloquear novas tentativas após cinco falhas por e-mail dentro de 15 minutos. | `db.py`, `app.py` |
 | **RF05** | Persistência e Unicidade Inicial de Planos | Salvar plano serializado em JSON associado a `atividade_id` com modelo utilizado e timestamp; impedir geração duplicada quando a atividade já possui plano ou está concluída. | `db.salvar_plano`, `db.atividade_tem_plano` |
 | **RF06** | Histórico e Consulta de Planos | Listar planos gerados com filtro textual por nome da atividade, exibindo modelo utilizado, data/hora e detalhamento completo do plano em expanders. | `db.listar_planos`, `app.pagina_historico` |
 
@@ -81,7 +84,7 @@ Os códigos `RF01`, `RF02`, `RF05` e `RF06` preservam a rastreabilidade já adot
 | ID | Categoria | Requisito |
 |---|---|---|
 | **RNF01** | **Confiabilidade da IA** | Toda resposta estruturada de plano deve ser validada com Pydantic antes de ser exibida ou salva, com mecanismo de nova tentativa (`MAX_TENTATIVAS = 2`) e fallback entre `json_schema` e `json_object`. |
-| **RNF02** | **Segurança e Privacidade** | Segredos (`LLM_API_KEY`, chaves Langfuse) devem residir apenas em `.env` (ignorado pelo Git). Todo texto do usuário e da IA renderizado em HTML customizado deve passar por escape (`html.escape`). Consultas SQL devem ser sempre parametrizadas. |
+| **RNF02** | **Segurança e Privacidade** | Segredos (`LLM_API_KEY`, chaves Langfuse) devem residir apenas em `.env`; senhas devem ser armazenadas como hash PBKDF2 com salt; páginas de dados exigem autenticação; consultas SQL devem ser parametrizadas e restringir dados ao usuário autenticado; texto em HTML customizado deve ser escapado. |
 | **RNF03** | **Integridade Referencial** | O banco SQLite deve operar com `PRAGMA foreign_keys = ON` e exclusão em cascata (`ON DELETE CASCADE`) para planos (e futuramente mensagens de chat) ao remover uma atividade. |
 | **RNF04** | **Observabilidade** | Quando as chaves Langfuse estiverem configuradas, a integração deve instrumentar chamadas ao LLM. Falhas ao enviar os eventos de finalização (`flush`) são ignoradas para preservar o fluxo principal; a tolerância a falhas ocorridas durante a própria chamada instrumentada deve ser verificada e aprimorada se necessário. |
 | **RNF05** | **Usabilidade e Responsividade** | Interface limpa com paleta consistente independentemente do tema claro/escuro do navegador, feedback claro de erro/sucesso e adaptação para telas menores (`@media (max-width: 768px)`). |

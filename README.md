@@ -23,6 +23,8 @@ A aplicação permite cadastrar atividades, definir prazos e níveis de dificuld
 
 O estudante pode informar suas preferências e seu contexto de estudo para orientar a geração do plano. Os dados são armazenados localmente em SQLite, e a aplicação usa um provedor compatível com a API da OpenAI — Groq por padrão — para gerar os planejamentos.
 
+O aplicativo oferece criação de conta, login e logout. As senhas são armazenadas como hashes PBKDF2, o acesso às páginas de dados exige autenticação e atividades/planos são filtrados pelo usuário. O login limita tentativas inválidas a cinco por e-mail em uma janela de 15 minutos.
+
 ## Funcionalidades
 
 ### Gerenciamento de atividades
@@ -33,6 +35,14 @@ O estudante pode informar suas preferências e seu contexto de estudo para orien
 - Listagem de atividades ordenadas por situação e prazo.
 - Conclusão e reabertura de atividades, com registro da data de conclusão.
 - Exclusão de atividades com confirmação. Os planos associados também são excluídos.
+- Atividades e planos são associados à conta autenticada e isolados por usuário.
+
+### Contas e acesso
+- Cadastro com nome, e-mail e senha (mínimo de 10 caracteres).
+- Login e logout pela interface.
+- Bloqueio temporário após cinco tentativas inválidas de login por e-mail em 15 minutos.
+- As páginas Painel, Atividades e Histórico ficam inacessíveis sem login.
+- Recuperação de senha não está incluída nesta versão.
 
 ### Planejamento com inteligência artificial
 
@@ -251,6 +261,9 @@ http://localhost:8501
 - Credenciais são configuradas por variáveis de ambiente.
 - O arquivo `.env` está excluído do versionamento pelo `.gitignore`.
 - O banco de dados local está excluído do versionamento.
+- Senhas nunca são armazenadas em texto puro; são derivadas com PBKDF2 e salt aleatório.
+- As atividades pertencem a um usuário; a migração descarta registros legados sem proprietário identificável.
+- A migração que adiciona propriedade por usuário apaga atividades e planos antigos cuja conta proprietária não pode ser determinada. Faça backup de `studyflow.db` antes de atualizar uma instalação com dados importantes.
 - Os dados são validados antes da persistência.
 - As consultas ao SQLite usam parâmetros.
 - O código separa interface, persistência e integração com IA.
@@ -261,7 +274,6 @@ Nunca publique o arquivo `.env` nem compartilhe credenciais de serviços externo
 
 O StudyFlow possui uma estrutura que permite futuras expansões, como:
 
-- Autenticação e gerenciamento de contas de usuários.
 - Sincronização de dados em nuvem.
 - Edição de atividades cadastradas.
 - Replanejamento de atividades.

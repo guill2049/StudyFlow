@@ -27,7 +27,7 @@ As datas de planejamento, organização e desenvolvimento não foram lembradas/r
 |---|---|---|---|---|
 | Planejamento | Definição do problema, proposta de valor, público, escopo e requisitos do StudyFlow. | Data não registrada | Guilherme Andrade Gomes de Holanda | Concluída |
 | Organização | Estruturação dos módulos, dados, tecnologias e fluxo de trabalho do projeto. | Data não registrada | Guilherme Andrade Gomes de Holanda | Concluída |
-| Desenvolvimento | Implementação da aplicação, gestão de atividades, persistência, geração de planos com GenAI, interface e observabilidade opcional. | Datas não registradas | Guilherme Andrade Gomes de Holanda | Concluída para a versão atual |
+| Desenvolvimento | Implementação da aplicação, gestão de atividades, persistência, geração de planos com GenAI, interface, contas, autenticação, rate limiting e isolamento de dados. | Datas não registradas | Guilherme Andrade Gomes de Holanda | Concluída para a versão atual |
 | Documentação | Elaboração e atualização do modelo de negócio, PRD, SDD, arquitetura, wireframes, processo de IA e plano de desenvolvimento. | 01/12/2026 | Guilherme Andrade Gomes de Holanda | Concluída |
 | Ajustes | Detalhamento dos planos, inclusão de orientação sobre recursos de estudo e fluxo de coleta de preferências antes da geração; validação manual pela interface. | 01/12/2026 | Guilherme Andrade Gomes de Holanda | Concluída |
 
@@ -90,7 +90,7 @@ As datas de planejamento, organização e desenvolvimento não foram lembradas/r
 
 **Objetivo:** avaliar a passagem de aplicação local para serviço compartilhado, somente se fizer parte do escopo do grupo.
 
-**Atividades para decisão:** autenticação e isolamento por usuário, banco de dados de servidor, estratégia de deploy, limites de uso da API, backup e política de privacidade.
+**Atividades para decisão:** escolha de hospedagem, banco de dados apropriado ao ambiente, estratégia de deploy, limites de uso da API, backup e política de privacidade. Autenticação e isolamento por usuário já estão implementados localmente.
 
 **Critério de entrada:** decisão explícita do grupo sobre público, hospedagem e responsabilidades operacionais. Esta fase não é pré-requisito para concluir a versão acadêmica local.
 

@@ -8,6 +8,8 @@
 
 ## 1. Mapa de Navegação
 
+Antes da autenticação, as páginas de Painel, Atividades e Histórico ficam ocultas. O botão **Fazer login** no rodapé da sidebar abre um modal com login e criação de conta. Após autenticar, o rodapé exibe o nome do usuário e a ação **Sair**.
+
 ```mermaid
 flowchart LR
     SB["Barra Lateral Fixa<br/>StudyFlow"] --> P1["1. Painel (Dashboard)"]

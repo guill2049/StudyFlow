@@ -86,13 +86,22 @@ AI->>AI: Calcula dias até prazo e monta mensagens com preferências
 
 ### 4.1 Modelo Atual (`v1.0`)
 
-Atualmente o banco `studyflow.db` contém duas tabelas principais gerenciadas por `db.inicializar()` e `_migrar()`:
+Atualmente o banco `studyflow.db` contém as tabelas `usuarios`, `atividades`, `planos` e `tentativas_login`, gerenciadas por `db.inicializar()` e `_migrar()`:
 
 ```mermaid
 erDiagram
+    USUARIOS ||--o{ ATIVIDADES : "possui"
     ATIVIDADES ||--o{ PLANOS : "possui"
+    USUARIOS {
+        INTEGER id PK
+        TEXT email "UNIQUE"
+        TEXT nome
+        TEXT senha_hash "PBKDF2-SHA256"
+        TEXT criado_em
+    }
     ATIVIDADES {
         INTEGER id PK
+        INTEGER usuario_id FK
         TEXT nome "NOT NULL (3..80 chars)"
         TEXT descricao "NOT NULL (10..1000 chars)"
         TEXT prazo "NOT NULL (YYYY-MM-DD)"
@@ -110,6 +119,8 @@ erDiagram
 ```
 
 > **Nota arquitetural:** Embora o schema relacional permita `1:N` entre `atividades` e `planos`, a regra atual da interface (`app.py` + `db.atividade_tem_plano`) restringe a criação a 1 plano por atividade na `v1.0`. Isso já deixa o banco pronto para **versionamento de planos** na `v2.0`.
+
+> **Migração de propriedade:** ao adicionar `usuario_id` a um banco legado, atividades e planos sem proprietário identificável são apagados para evitar atribuição indevida a uma conta. O app exige autenticação e filtra consultas e mutações pelo usuário autenticado.
 
 ### 4.2 Evolução do Modelo de Dados (`v2.0` — Etapas 2 e 3)
 
