@@ -571,7 +571,8 @@ def limpar_estado_usuario():
     """Remove dados temporários associados à conta da sessão atual."""
     for chave in (
         "plano_atual", "mensagem_plano_gerado", "intake_plano",
-        "confirmar_exclusao", "atividade_com_plano", "aviso_dados_compartilhados",
+        "confirmar_exclusao", "atividade_com_plano",
+        "login_senha_visual", "registro_senha_visual", "registro_confirmar_visual",
     ):
         st.session_state.pop(chave, None)
 
@@ -689,7 +690,6 @@ def dialogo_conta():
                     limpar_estado_usuario()
                 st.session_state["usuario_autenticado"] = usuario
                 st.session_state["abrir_dialogo_conta"] = False
-                st.session_state["aviso_dados_compartilhados"] = True
                 st.rerun()
             else:
                 st.error("E-mail ou senha incorretos.")
@@ -712,7 +712,6 @@ def dialogo_conta():
                     limpar_estado_usuario()
                     st.session_state["usuario_autenticado"] = usuario
                     st.session_state["abrir_dialogo_conta"] = False
-                    st.session_state["aviso_dados_compartilhados"] = True
                     st.rerun()
                 except ValueError as erro:
                     st.error(str(erro))
@@ -1467,9 +1466,6 @@ else:
         pagina_atividades()
     else:
         pagina_historico()
-
-if st.session_state.pop("aviso_dados_compartilhados", False):
-    st.warning("A conta foi autenticada, mas os dados ainda não estão isolados por usuário.")
 
 if st.session_state.get("abrir_dialogo_conta", False):
     dialogo_conta()

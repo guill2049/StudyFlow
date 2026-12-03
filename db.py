@@ -39,6 +39,18 @@ def _migrar(conn):
             "ALTER TABLE atividades ADD COLUMN usuario_id INTEGER "
             "REFERENCES usuarios(id) ON DELETE CASCADE"
         )
+    conn.executescript(
+        """
+        CREATE INDEX IF NOT EXISTS idx_atividades_usuario
+            ON atividades(usuario_id);
+        CREATE TRIGGER IF NOT EXISTS atividades_usuario_obrigatorio_insert
+        BEFORE INSERT ON atividades WHEN NEW.usuario_id IS NULL
+        BEGIN SELECT RAISE(ABORT, 'usuario_id é obrigatório'); END;
+        CREATE TRIGGER IF NOT EXISTS atividades_usuario_obrigatorio_update
+        BEFORE UPDATE OF usuario_id ON atividades WHEN NEW.usuario_id IS NULL
+        BEGIN SELECT RAISE(ABORT, 'usuario_id é obrigatório'); END;
+        """
+    )
 
 
 def inicializar():
