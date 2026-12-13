@@ -31,7 +31,7 @@ O app continua usando o arquivo local `studyflow.db`. O Community Cloud não gar
 
 As credenciais de produção devem ser configuradas nas definições/Secrets do app no Streamlit Community Cloud, nunca em commits ou no `.env.example`. A configuração local continua usando `.env`. Consulte [Secrets no Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management). O código atual lê as variáveis por `os.getenv`/`python-dotenv`; confirme que as chaves do provedor LLM estão disponíveis como variáveis de ambiente no ambiente hospedado.
 
-O aplicativo oferece criação de conta, login e logout. As senhas são armazenadas como hashes PBKDF2, o acesso às páginas de dados exige autenticação e atividades/planos são filtrados pelo usuário. O login limita tentativas inválidas a cinco por e-mail em uma janela de 15 minutos.
+O aplicativo oferece criação de conta, login, logout e exclusão de conta com confirmação por senha. As senhas são armazenadas como hashes PBKDF2, o acesso às páginas de dados exige autenticação e atividades/planos são filtrados pelo usuário. Tentativas inválidas de login e de confirmação de exclusão são limitadas a cinco por e-mail em uma janela de 15 minutos.
 
 ## Funcionalidades
 
@@ -40,7 +40,10 @@ O aplicativo oferece criação de conta, login e logout. As senhas são armazena
 - Cadastro de atividades acadêmicas com nome, descrição, prazo e dificuldade.
 - Validação dos dados antes do cadastro.
 - Classificação da dificuldade em três níveis: Fácil, Média e Difícil.
-- Listagem de atividades ordenadas por situação e prazo.
+- Separação entre cadastro e consulta: a página **Cadastro** contém o formulário e as preferências para a IA.
+- Após gerar um plano, a página de cadastro apresenta **Acessar plano**, que abre o plano recém-gerado na página **Atividades**.
+- Edição do nome, descrição, prazo e dificuldade da atividade.
+- Alterações nos dados marcam os planos existentes como desatualizados e habilitam a geração de um plano atualizado.
 - Conclusão e reabertura de atividades, com registro da data de conclusão.
 - Exclusão de atividades com confirmação. Os planos associados também são excluídos.
 - Atividades e planos são associados à conta autenticada e isolados por usuário.
@@ -49,7 +52,8 @@ O aplicativo oferece criação de conta, login e logout. As senhas são armazena
 - Cadastro com nome, e-mail e senha (mínimo de 10 caracteres).
 - Login e logout pela interface.
 - Bloqueio temporário após cinco tentativas inválidas de login por e-mail em 15 minutos.
-- As páginas Painel, Atividades e Histórico ficam inacessíveis sem login.
+- Exclusão de conta pelo menu de configurações ao lado do nome do usuário, com confirmação explícita e validação da senha. Atividades e planos associados são removidos em cascata.
+- As páginas Painel, Cadastro e Atividades ficam inacessíveis sem login.
 - Recuperação de senha não está incluída nesta versão.
 
 ### Planejamento com inteligência artificial
@@ -59,13 +63,17 @@ O aplicativo oferece criação de conta, login e logout. As senhas são armazena
 - Planos estruturados e validados com Pydantic.
 - Priorização baseada no prazo e na dificuldade.
 - Etapas com objetivos, subtarefas, método sugerido, critério de conclusão, recursos e tempo estimado.
-- Identificação de atividades que já possuem plano e bloqueio da geração de outro plano pela interface.
+- Identificação de planos vigentes e desatualizados.
+- Ao gerar um plano atualizado, a nova versão se torna vigente e as anteriores permanecem disponíveis.
 
-### Histórico e acompanhamento
+### Listagem e acompanhamento
 
 - Armazenamento dos planos gerados e do modelo utilizado.
-- Consulta ao histórico de planejamentos, com busca.
-- Associação dos planos às respectivas atividades.
+- Lista de atividades com nome, descrição, prazo, dificuldade e status; os planos aparecem abaixo do card correspondente.
+- Busca por nome ou descrição da atividade e pelo conteúdo dos planos.
+- Filtros por situação, dificuldade e prazo.
+- Numeração cronológica dos planos: a primeira versão é Plano 1 e cada atualização recebe o próximo número.
+- Identificação visual do plano vigente e das versões anteriores.
 - Exclusão automática dos planos relacionados quando uma atividade é removida.
 
 ### Dashboard
@@ -75,13 +83,15 @@ O aplicativo oferece criação de conta, login e logout. As senhas são armazena
 - Destaque para atividades vencidas ou próximas do prazo.
 - Acompanhamento da cobertura de planejamento.
 - Gráfico de planos gerados nos últimos sete dias.
+- Ação para concluir atividades diretamente nos cards do painel.
 
 ### Interface
 
 - Interface desenvolvida com Streamlit.
-- Navegação entre Painel, Atividades e Histórico.
+- Navegação entre Painel, Cadastro e Atividades.
 - Componentes visuais personalizados com CSS.
 - Cards informativos e indicadores.
+- Alternância entre tema claro e escuro, incluindo campos, cartões, alertas e estados interativos.
 - Layout voltado à simplicidade e facilidade de utilização.
 
 ## Tecnologias utilizadas
@@ -120,11 +130,11 @@ StudyFlow/
 
 **`app.py`**
 
-Responsável pela interface, navegação, cadastro e apresentação das atividades, interação com o usuário, conclusão e reabertura de atividades e acionamento da geração de planos.
+Responsável pela interface, navegação, temas, cadastro e edição das atividades, consulta e filtragem da página Atividades, conclusão de atividades, gerenciamento visual da conta e geração dos planos.
 
 **`db.py`**
 
-Responsável pela conexão com o SQLite e pelas operações de persistência, incluindo criação, consulta, conclusão, reabertura e exclusão de atividades, além do armazenamento e consulta de planos.
+Responsável pela conexão com o SQLite e pelas operações de persistência de contas, atividades e planos, incluindo autenticação, edição, exclusão em cascata, conclusão e versionamento dos planos vigentes.
 
 **`ai.py`**
 
@@ -134,7 +144,11 @@ Responsável pela comunicação com um provedor compatível com a API da OpenAI,
 
 O StudyFlow utiliza SQLite para armazenar os dados localmente. O arquivo `studyflow.db` é criado na pasta do projeto quando a aplicação é inicializada.
 
-O banco possui duas entidades principais:
+O banco possui três entidades principais:
+
+### Usuários
+
+Armazena nome, e-mail e hash de senha. Cada atividade pertence a uma conta.
 
 ### Atividades
 
@@ -156,12 +170,13 @@ Armazena os planejamentos gerados pela inteligência artificial:
 - Conteúdo do plano.
 - Modelo de IA utilizado.
 - Data de criação.
+- Indicação de vigência, que distingue o plano atual das versões anteriores.
 
 ### Relacionamento
 
 Cada plano pertence a uma atividade. O relacionamento utiliza uma chave estrangeira com `ON DELETE CASCADE`, para que os planos relacionados sejam removidos quando a atividade for excluída.
 
-A interface verifica se uma atividade já possui plano antes de oferecer a geração de outro.
+A interface permite gerar um plano quando a atividade ainda não tem um ou quando seus dados foram alterados. As versões antigas são preservadas; ao salvar uma nova, ela passa a ser a vigente.
 
 ## Inteligência artificial
 
@@ -174,8 +189,9 @@ O fluxo funciona assim:
 3. O estudante pode preencher essas informações ou pular essa etapa.
 4. O módulo `ai.py` envia os dados ao provedor configurado.
 5. A resposta é estruturada e validada com Pydantic.
-6. O plano é apresentado ao estudante e armazenado no banco de dados.
-7. O conteúdo e o modelo utilizado ficam disponíveis no histórico.
+6. O plano é armazenado no banco e a página Cadastro apresenta o botão **Acessar plano**.
+7. O botão abre a página Atividades e expande o plano recém-gerado abaixo do card correspondente.
+8. O conteúdo, o modelo e as versões anteriores permanecem disponíveis abaixo do card da atividade.
 
 O plano inclui análise da atividade, prioridade e justificativa, carga diária sugerida, etapas de execução e recomendações. O tempo total é calculado a partir das etapas validadas.
 
@@ -284,12 +300,11 @@ Nunca publique o arquivo `.env` nem compartilhe credenciais de serviços externo
 O StudyFlow possui uma estrutura que permite futuras expansões, como:
 
 - Sincronização de dados em nuvem.
-- Edição de atividades cadastradas.
-- Replanejamento de atividades.
 - Notificações sobre prazos próximos.
 - Acompanhamento do progresso das etapas dos planos.
 - Exportação dos planejamentos.
-- Personalização adicional das respostas da inteligência artificial.
+- Recuperação de senha.
+- Migração do SQLite local para um serviço de banco persistente em produção.
 
 ## Objetivo acadêmico
 
