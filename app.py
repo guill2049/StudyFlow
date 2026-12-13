@@ -1138,10 +1138,59 @@ def pagina_atividades():
                         except ErroIA as erro:
                             alerta("hot", str(erro))
 
+    # ---------- Resultado recente (renderizado no topo da página) ----------
+
+    resultado = st.session_state.get("plano_atual")
+
+    if resultado:
+
+        with area_resultado:
+
+            with card("c7"):
+
+                atividade_do_plano = None
+                if resultado.get("atividade_id"):
+                    atividade_do_plano = db.obter_atividade(
+                        resultado["atividade_id"],
+                        st.session_state["usuario_autenticado"]["id"],
+                    )
+                if atividade_do_plano and not atividade_do_plano["concluida_em"]:
+                    if st.button(
+                        "Concluir atividade", icon=":material/check_circle:",
+                        key=f"concluir_plano_{resultado['atividade_id']}",
+                    ):
+                        db.concluir_atividade(
+                            resultado["atividade_id"],
+                            st.session_state["usuario_autenticado"]["id"],
+                        )
+                        st.toast("Atividade concluída. Bom trabalho!")
+                        st.rerun()
+
+                render(f"""
+                    <div class="sf-act-head">
+                        <div class="sf-card-title" style="font-size:1.2rem">
+                            Plano gerado: {h(resultado["atividade"])}
+                        </div>
+                        {tag(f"Modelo: {resultado['modelo']}")}
+                    </div>
+                """)
+
+                exibir_plano(resultado["plano"])
+
+            st.write("")
+
+
+def render_lista_atividades():
+
     # ---------- Listagem ----------
 
-    atividades = db.listar_atividades(st.session_state["usuario_autenticado"]["id"])
-    nomes_com_plano = {p["atividade"] for p in db.listar_planos(st.session_state["usuario_autenticado"]["id"])}
+    usuario_id = st.session_state["usuario_autenticado"]["id"]
+    atividades = db.listar_atividades(usuario_id)
+    planos = db.listar_planos(usuario_id)
+    planos_por_atividade = {}
+    for registro_plano in planos:  # listados do mais recente para o mais antigo
+        planos_por_atividade.setdefault(registro_plano["atividade_id"], []).append(registro_plano)
+    ids_com_plano = set(planos_por_atividade)
 
     st.write("")
     render('<div class="sf-card-title" style="font-size:1.25rem">Minhas atividades</div>')
@@ -1152,24 +1201,89 @@ def pagina_atividades():
             render("""
                 <div class="sf-empty">
                     <b>Nenhuma atividade cadastrada</b>
-                    Use o formulário acima para adicionar a primeira.
+                    Cadastre uma atividade para começar a organizar seus estudos.
                 </div>
             """)
+            st.button(
+                "Cadastrar atividade",
+                icon=":material/add:",
+                type="primary",
+                on_click=ir_para,
+                args=("Atividades",),
+                key="btn_lista_vazia_cadastrar",
+            )
 
     else:
 
-        render(
-            f'<div class="sf-card-sub">{len(atividades)} atividade(s) cadastrada(s).</div>'
+        col_busca, col_status, col_dificuldade, col_prazo = st.columns([2.2, 1.2, 1.2, 1.5])
+        busca_atividade = col_busca.text_input(
+            "Buscar atividade ou plano",
+            placeholder="Nome, descrição ou conteúdo do plano...",
+            key="busca_minhas_atividades",
+        ).strip().casefold()
+        filtro_status = col_status.selectbox(
+            "Status", ["Todas", "Pendentes", "Concluídas"], key="filtro_status_atividades"
+        )
+        filtro_dificuldade = col_dificuldade.selectbox(
+            "Dificuldade", ["Todas", *db.DIFICULDADES], key="filtro_dificuldade_atividades"
+        )
+        filtro_prazo = col_prazo.selectbox(
+            "Prazo",
+            ["Todos", "Vencidos", "Vence hoje", "Próximos 7 dias", "Mais de 7 dias"],
+            key="filtro_prazo_atividades",
         )
 
-        for atividade in atividades:
+        hoje_filtro = date.today()
+        filtradas = []
+        for atividade_filtro in atividades:
+            prazo_filtro = parse_data(atividade_filtro["prazo"])
+            esta_concluida = bool(atividade_filtro["concluida_em"])
+            if busca_atividade:
+                textos_busca = [
+                    atividade_filtro["nome"],
+                    atividade_filtro["descricao"],
+                    *[
+                        registro_plano["conteudo"]
+                        for registro_plano in planos_por_atividade.get(atividade_filtro["id"], [])
+                    ],
+                ]
+                if not any(busca_atividade in str(texto).casefold() for texto in textos_busca):
+                    continue
+            if filtro_status == "Pendentes" and esta_concluida:
+                continue
+            if filtro_status == "Concluídas" and not esta_concluida:
+                continue
+            if filtro_dificuldade != "Todas" and atividade_filtro["dificuldade"] != filtro_dificuldade:
+                continue
+            if filtro_prazo == "Vencidos" and (not prazo_filtro or prazo_filtro >= hoje_filtro):
+                continue
+            if filtro_prazo == "Vence hoje" and prazo_filtro != hoje_filtro:
+                continue
+            if filtro_prazo == "Próximos 7 dias" and not (
+                prazo_filtro and hoje_filtro <= prazo_filtro <= hoje_filtro + timedelta(days=7)
+            ):
+                continue
+            if filtro_prazo == "Mais de 7 dias" and not (
+                prazo_filtro and prazo_filtro > hoje_filtro + timedelta(days=7)
+            ):
+                continue
+            filtradas.append(atividade_filtro)
+
+        render(
+            f'<div class="sf-card-sub">Exibindo {len(filtradas)} de {len(atividades)} atividade(s).</div>'
+        )
+
+        if not filtradas:
+            alerta("neutral", "Nenhuma atividade corresponde aos filtros selecionados.")
+
+        for atividade in filtradas:
 
             prazo_data = parse_data(atividade["prazo"])
             concluida = bool(atividade["concluida_em"])
 
             status = (
                 tag("Plano gerado", "ok", "check")
-                if atividade["nome"] in nomes_com_plano
+                if atividade["id"] in ids_com_plano
                 else tag("Sem plano", "neutral")
             )
 
@@ -1228,7 +1342,7 @@ def pagina_atividades():
 
                 else:
 
-                    alerta("warn", 
+                    alerta("warn",
                         "Tem certeza de que deseja excluir esta atividade? "
                         "Os planos associados também serão apagados."
                     )
@@ -1294,7 +1408,7 @@ def pagina_atividades():
 
                         except Exception as erro:
 
-                            alerta("hot", 
+                            alerta("hot",
                                 "Ocorreu um erro inesperado "
                                 "ao gerar o planejamento."
                             )
@@ -1349,50 +1463,23 @@ def pagina_atividades():
 
                         st.session_state.pop("confirmar_exclusao", None)
 
-                        alerta("warn", 
+                        alerta("warn",
                             "Não foi possível encontrar essa atividade."
                         )
 
-    # ---------- Resultado recente (renderizado no topo da página) ----------
+            # Exibe cada plano logo abaixo do card da atividade correspondente.
+            planos_da_atividade = planos_por_atividade.get(atividade["id"], [])
+            for registro_plano in planos_da_atividade:
+                try:
+                    conteudo_plano = json.loads(registro_plano["conteudo"])
+                except (json.JSONDecodeError, TypeError):
+                    alerta("hot", "Não foi possível carregar um plano desta atividade.")
+                    continue
 
-    resultado = st.session_state.get("plano_atual")
-
-    if resultado:
-
-        with area_resultado:
-
-            with card("c7"):
-
-                atividade_do_plano = None
-                if resultado.get("atividade_id"):
-                    atividade_do_plano = db.obter_atividade(
-                        resultado["atividade_id"],
-                        st.session_state["usuario_autenticado"]["id"],
-                    )
-                if atividade_do_plano and not atividade_do_plano["concluida_em"]:
-                    if st.button(
-                        "Concluir atividade", icon=":material/check_circle:",
-                        key=f"concluir_plano_{resultado['atividade_id']}",
-                    ):
-                        db.concluir_atividade(
-                            resultado["atividade_id"],
-                            st.session_state["usuario_autenticado"]["id"],
-                        )
-                        st.toast("Atividade concluída. Bom trabalho!")
-                        st.rerun()
-
-                render(f"""
-                    <div class="sf-act-head">
-                        <div class="sf-card-title" style="font-size:1.2rem">
-                            Plano gerado: {h(resultado["atividade"])}
-                        </div>
-                        {tag(f"Modelo: {resultado['modelo']}")}
-                    </div>
-                """)
-
-                exibir_plano(resultado["plano"])
-
-            st.write("")
+                criado_em = formatar_datahora(registro_plano["criado_em"])
+                with st.expander(f"Plano de estudos · {criado_em}"):
+                    render(tag(f"Modelo: {registro_plano['modelo']}"))
+                    exibir_plano(conteudo_plano)
 
 
 # ==================================================
@@ -1402,97 +1489,11 @@ def pagina_atividades():
 def pagina_historico():
 
     cabecalho(
-        "Histórico de planos",
-        "Consulte os planos de estudo que você já gerou.",
+        "Atividades e histórico",
+        "Filtre suas atividades e consulte cada plano logo abaixo do card correspondente.",
     )
 
-    planos = db.listar_planos(st.session_state["usuario_autenticado"]["id"])
-
-    if not planos:
-
-        with card("c8"):
-            render("""
-                <div class="sf-empty">
-                    <b>Nenhum plano gerado ainda</b>
-                    Gere seu primeiro plano na página de atividades.
-                </div>
-            """)
-            st.button(
-                "Ir para atividades",
-                icon=":material/arrow_forward:",
-                type="primary",
-                on_click=ir_para,
-                args=("Atividades",),
-                key="btn_hist_vazio",
-            )
-        return
-
-    busca = st.text_input(
-        "Buscar por atividade",
-        placeholder="Digite parte do nome da atividade...",
-        label_visibility="collapsed",
-    ).strip().lower()
-
-    filtrados = [
-        p for p in planos
-        if busca in str(p["atividade"]).lower()
-    ]
-
-    render(
-        f'<div class="sf-card-sub">{len(filtrados)} de {len(planos)} '
-        f'planejamento(s) exibido(s).</div>'
-    )
-
-    if not filtrados:
-        alerta("neutral", "Nenhum plano encontrado para essa busca.")
-        return
-
-    for registro in filtrados:
-
-        with st.expander(
-            f"{registro['atividade']} — "
-            f"{formatar_datahora(registro['criado_em'])}"
-        ):
-
-            atividade_do_plano = db.obter_atividade(
-                registro["atividade_id"],
-                st.session_state["usuario_autenticado"]["id"],
-            )
-            if atividade_do_plano:
-                concluida = bool(atividade_do_plano["concluida_em"])
-                rotulo = "Reabrir atividade" if concluida else "Concluir atividade"
-                icone = ":material/undo:" if concluida else ":material/check_circle:"
-                if st.button(
-                    rotulo, icon=icone,
-                    key=f"historico_toggle_{registro['atividade_id']}_{registro['id']}",
-                ):
-                    if concluida:
-                        db.reabrir_atividade(
-                            registro["atividade_id"],
-                            st.session_state["usuario_autenticado"]["id"],
-                        )
-                        st.toast("Atividade reaberta.")
-                    else:
-                        db.concluir_atividade(
-                            registro["atividade_id"],
-                            st.session_state["usuario_autenticado"]["id"],
-                        )
-                        st.toast("Atividade concluída. Bom trabalho!")
-                    st.rerun()
-
-            render(tag(f"Modelo: {registro['modelo']}"))
-
-            try:
-
-                plano = json.loads(registro["conteudo"])
-
-                exibir_plano(plano)
-
-            except (json.JSONDecodeError, KeyError):
-
-                alerta("hot", 
-                    "Não foi possível carregar este planejamento."
-                )
+    render_lista_atividades()
 
 
 # ---------- Roteamento ----------
