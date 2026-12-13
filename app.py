@@ -212,6 +212,10 @@ h1, h2, h3, h4 { color: var(--sf-ink); letter-spacing: -0.02em; }
     background: var(--sf-surface); border: 1px solid var(--sf-line); border-radius: 18px;
     padding: 18px; height: 100%; display: flex; flex-direction: column; gap: 10px;
 }
+div[class*="st-key-dashboard-task-"] {
+    background: var(--sf-surface); border: 1px solid var(--sf-line);
+    border-radius: 18px; padding: 18px; height: 100%;
+}
 .sf-task-title { font-weight: 700; color: var(--sf-ink); font-size: 1.02rem; line-height: 1.3; }
 .sf-task-desc { color: var(--sf-muted); font-size: 0.87rem; line-height: 1.5; flex: 1; }
 .sf-due { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; color: var(--sf-muted); }
@@ -882,8 +886,8 @@ def pagina_painel():
                 else tag("Sem plano", "neutral")
             )
             with coluna:
-                render(f"""
-                    <div class="sf-task">
+                with st.container(key=f"dashboard-task-{atividade['id']}"):
+                    render(f"""
                         <div class="sf-tags">
                             {tag(atividade["dificuldade"], classe_dificuldade(atividade["dificuldade"]))}
                             {status}
@@ -891,8 +895,18 @@ def pagina_painel():
                         <div class="sf-task-title">{h(atividade["nome"])}</div>
                         <div class="sf-task-desc">{h(resumo(atividade["descricao"]))}</div>
                         {linha_prazo(prazo)}
-                    </div>
-                """)
+                    """)
+                    if st.button(
+                        "Concluir", icon=":material/check_circle:",
+                        key=f"painel_concluir_{atividade['id']}",
+                        use_container_width=True,
+                    ):
+                        db.concluir_atividade(
+                            atividade["id"],
+                            st.session_state["usuario_autenticado"]["id"],
+                        )
+                        st.toast("Atividade concluída. Bom trabalho!")
+                        st.rerun()
 
         st.write("")
 
@@ -1113,6 +1127,7 @@ def pagina_atividades():
                             plano, modelo = gerar_plano(atividade_intake, preferencias)
                             db.salvar_plano(intake["atividade_id"], st.session_state["usuario_autenticado"]["id"], plano.model_dump_json(ensure_ascii=False), modelo)
                             st.session_state["plano_atual"] = {
+                                "atividade_id": intake["atividade_id"],
                                 "atividade": atividade_intake["nome"],
                                 "plano": plano.model_dump(),
                                 "modelo": modelo,
@@ -1263,6 +1278,7 @@ def pagina_atividades():
                             )
 
                             st.session_state["plano_atual"] = {
+                                "atividade_id": atividade["id"],
                                 "atividade": atividade["nome"],
                                 "plano": plano.model_dump(),
                                 "modelo": modelo
@@ -1347,6 +1363,24 @@ def pagina_atividades():
 
             with card("c7"):
 
+                atividade_do_plano = None
+                if resultado.get("atividade_id"):
+                    atividade_do_plano = db.obter_atividade(
+                        resultado["atividade_id"],
+                        st.session_state["usuario_autenticado"]["id"],
+                    )
+                if atividade_do_plano and not atividade_do_plano["concluida_em"]:
+                    if st.button(
+                        "Concluir atividade", icon=":material/check_circle:",
+                        key=f"concluir_plano_{resultado['atividade_id']}",
+                    ):
+                        db.concluir_atividade(
+                            resultado["atividade_id"],
+                            st.session_state["usuario_autenticado"]["id"],
+                        )
+                        st.toast("Atividade concluída. Bom trabalho!")
+                        st.rerun()
+
                 render(f"""
                     <div class="sf-act-head">
                         <div class="sf-card-title" style="font-size:1.2rem">
@@ -1419,6 +1453,32 @@ def pagina_historico():
             f"{registro['atividade']} — "
             f"{formatar_datahora(registro['criado_em'])}"
         ):
+
+            atividade_do_plano = db.obter_atividade(
+                registro["atividade_id"],
+                st.session_state["usuario_autenticado"]["id"],
+            )
+            if atividade_do_plano:
+                concluida = bool(atividade_do_plano["concluida_em"])
+                rotulo = "Reabrir atividade" if concluida else "Concluir atividade"
+                icone = ":material/undo:" if concluida else ":material/check_circle:"
+                if st.button(
+                    rotulo, icon=icone,
+                    key=f"historico_toggle_{registro['atividade_id']}_{registro['id']}",
+                ):
+                    if concluida:
+                        db.reabrir_atividade(
+                            registro["atividade_id"],
+                            st.session_state["usuario_autenticado"]["id"],
+                        )
+                        st.toast("Atividade reaberta.")
+                    else:
+                        db.concluir_atividade(
+                            registro["atividade_id"],
+                            st.session_state["usuario_autenticado"]["id"],
+                        )
+                        st.toast("Atividade concluída. Bom trabalho!")
+                    st.rerun()
 
             render(tag(f"Modelo: {registro['modelo']}"))
 
