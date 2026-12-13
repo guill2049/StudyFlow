@@ -33,6 +33,7 @@ def _migrar(conn):
     if "concluida_em" not in colunas:
         conn.execute("ALTER TABLE atividades ADD COLUMN concluida_em TEXT")
     if "usuario_id" not in colunas:
+        # Registros legados não têm dono recuperável; não podem ser associados com segurança.
         conn.execute("DELETE FROM planos")
         conn.execute("DELETE FROM atividades")
         conn.execute(
@@ -41,6 +42,7 @@ def _migrar(conn):
         )
     colunas_planos = {r["name"] for r in conn.execute("PRAGMA table_info(planos)")}
     if "vigente" not in colunas_planos:
+        # A versão de maior ID é a mais recente; as demais ficam no histórico como obsoletas.
         conn.execute("ALTER TABLE planos ADD COLUMN vigente INTEGER NOT NULL DEFAULT 1")
         conn.execute(
             "UPDATE planos SET vigente = 0 WHERE id NOT IN "
@@ -163,6 +165,7 @@ def autenticar_usuario(email: str, senha: str) -> dict | None:
 def excluir_usuario(usuario_id: int, senha: str) -> str:
     """Exclui uma conta após validar a senha e remove tentativas de login associadas."""
     with conectar() as conn:
+        # Serializa tentativas e exclusão para não validar a senha contra um estado concorrente.
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             "SELECT email, senha_hash FROM usuarios WHERE id = ?", (usuario_id,)
@@ -196,6 +199,7 @@ def excluir_usuario(usuario_id: int, senha: str) -> str:
             conn.execute("INSERT INTO tentativas_login (email) VALUES (?)", (email,))
             return "invalid_password"
 
+        # Chaves estrangeiras com ON DELETE CASCADE removem atividades e planos nesta transação.
         conn.execute("DELETE FROM usuarios WHERE id = ?", (usuario_id,))
         conn.execute("DELETE FROM tentativas_login WHERE email = ?", (email,))
         return "deleted"
@@ -318,6 +322,7 @@ def atualizar_atividade(
             "WHERE id = ? AND usuario_id = ?",
             (*novos_valores, atividade_id, usuario_id),
         )
+        # Qualquer mudança pode invalidar o plano; versões antigas permanecem consultáveis.
         conn.execute(
             "UPDATE planos SET vigente = 0 WHERE atividade_id = ?",
             (atividade_id,),
@@ -363,6 +368,7 @@ def salvar_plano(atividade_id: int, usuario_id: int, conteudo_json: str, modelo:
             "SELECT 1 FROM atividades WHERE id = ? AND usuario_id = ?", (atividade_id, usuario_id)
         ).fetchone():
             raise ValueError("Atividade não encontrada para esta conta.")
+        # Cada atividade tem uma única versão vigente; a anterior continua no histórico.
         conn.execute("UPDATE planos SET vigente = 0 WHERE atividade_id = ?", (atividade_id,))
         cur = conn.execute(
             "INSERT INTO planos (atividade_id, conteudo, modelo, vigente) VALUES (?, ?, ?, 1)",

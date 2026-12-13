@@ -9,6 +9,8 @@ import streamlit as st
 
 import db
 import ai
+# O Streamlit reexecuta este arquivo, mas pode manter módulos importados em cache.
+# Recarregá-los evita que a interface use funções antigas após uma atualização.
 db = importlib.reload(db)
 ai = importlib.reload(ai)
 from ai import ErroIA, gerar_plano
@@ -587,6 +589,7 @@ PALETAS_TEMA = {
     },
 }
 
+# A preferência vive na sessão e alimenta tanto as variáveis CSS quanto os gráficos.
 tema_escuro = st.session_state.get("tema_escuro", False)
 paleta_atual = PALETAS_TEMA["escuro" if tema_escuro else "claro"]
 variaveis_tema = ";".join(f"--sf-{nome}:{valor}" for nome, valor in paleta_atual.items())
@@ -743,6 +746,7 @@ def ir_para(pagina: str):
 
 
 def ir_para_plano(atividade_id: int, plano_id: int):
+    # Guarda o ID exato para a lista abrir a versão recém-gerada, não outra versão.
     st.session_state["pagina"] = "Histórico"
     st.session_state["plano_para_abrir"] = {
         "atividade_id": atividade_id,
@@ -765,6 +769,7 @@ def abrir_exclusao_conta():
 
 def limpar_estado_usuario():
     """Remove dados temporários associados à conta da sessão atual."""
+    # Evita mostrar dados ou diálogos da conta anterior após logout ou troca de conta.
     for chave in (
         "plano_atual", "mensagem_plano_gerado", "intake_plano",
         "confirmar_exclusao", "atividade_com_plano",
@@ -1875,4 +1880,5 @@ if st.session_state.get("abrir_dialogo_conta", False):
 
 # .pop consome a flag: fechar o diálogo (X ou Cancelar) não o reabre no próximo rerun
 if st.session_state.pop("abrir_dialogo_exclusao", False):
+    # Consumir a flag impede que fechar o diálogo faça com que ele reabra no rerun seguinte.
     dialogo_excluir_conta()

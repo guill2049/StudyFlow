@@ -27,6 +27,7 @@ LANGFUSE_ATIVO = bool(
 )
 
 if LANGFUSE_ATIVO:
+    # O wrapper OpenAI instrumenta as chamadas sem mudar a interface usada pelo app.
     from langfuse.openai import OpenAI  # drop-in: rastreia entradas, saídas, tokens, latência
 else:
     from openai import OpenAI
@@ -102,6 +103,7 @@ def _criar_cliente() -> OpenAI:
 
 
 def _montar_mensagens(atividade: dict, preferencias: str = "") -> list[dict]:
+    # O prazo relativo dá ao modelo contexto temporal sem depender de inferência textual.
     dias = (date.fromisoformat(atividade["prazo"]) - date.today()).days
     if dias < 0:
         situacao = f"vencido há {-dias} dia(s)"
@@ -147,7 +149,7 @@ def _chamar_modelo(client: OpenAI, mensagens: list[dict], atividade: dict) -> st
             },
         )
     except openai.BadRequestError:
-        # Modelo sem suporte a json_schema: recorre ao modo JSON simples.
+        # Alguns modelos rejeitam json_schema; o modo JSON mantém a resposta parseável.
         resposta = client.chat.completions.create(
             **base, response_format={"type": "json_object"}
         )
@@ -173,6 +175,7 @@ def gerar_plano(atividade: dict, preferencias: str = "") -> tuple[Plano, str]:
     ultimo_erro = ""
 
     try:
+        # Repetir permite corrigir respostas malformadas antes de devolver erro à interface.
         for _ in range(MAX_TENTATIVAS):
             texto = _chamar_modelo(client, mensagens, atividade)
             try:
