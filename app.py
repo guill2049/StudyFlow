@@ -457,6 +457,22 @@ button[data-testid="stBaseButton-primary"]:hover, button[data-testid="stBaseButt
     stroke: var(--sf-ink) !important;
     opacity: 1 !important;
 }
+[data-testid="stTextInputRootElement"] [data-baseweb="base-input"] {
+    align-items: stretch !important;
+}
+[data-testid="stTextInputRootElement"] div:has(> button) {
+    padding: 0 !important;
+    align-self: stretch;
+    display: flex;
+}
+[data-testid="stTextInputRootElement"] button {
+    color: var(--sf-ink) !important;
+    opacity: 1 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    width: 2.5rem;
+    border-radius: 0 !important;
+}
 [data-testid="stTextInputRootElement"] button:hover {
     background: var(--sf-tint) !important;
 }
