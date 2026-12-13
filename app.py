@@ -1,12 +1,16 @@
 """StudyFlow — interface principal."""
 
 import html
+import importlib
 import json
 from datetime import date, datetime, timedelta
 
 import streamlit as st
 
 import db
+import ai
+db = importlib.reload(db)
+ai = importlib.reload(ai)
 from ai import ErroIA, gerar_plano
 
 
@@ -1191,6 +1195,10 @@ def render_lista_atividades():
     for registro_plano in planos:  # listados do mais recente para o mais antigo
         planos_por_atividade.setdefault(registro_plano["atividade_id"], []).append(registro_plano)
     ids_com_plano = set(planos_por_atividade)
+    planos_atuais = {
+        atividade_id: registros[0]
+        for atividade_id, registros in planos_por_atividade.items()
+    }
 
     st.write("")
     render('<div class="sf-card-title" style="font-size:1.25rem">Minhas atividades</div>')
@@ -1281,11 +1289,13 @@ def render_lista_atividades():
             prazo_data = parse_data(atividade["prazo"])
             concluida = bool(atividade["concluida_em"])
 
-            status = (
-                tag("Plano gerado", "ok", "check")
-                if atividade["id"] in ids_com_plano
-                else tag("Sem plano", "neutral")
-            )
+            registro_atual = planos_atuais.get(atividade["id"])
+            if not registro_atual:
+                status = tag("Sem plano", "neutral")
+            elif registro_atual.get("vigente", 1):
+                status = tag("Plano vigente", "ok", "check")
+            else:
+                status = tag("Plano desatualizado", "warn")
 
             tag_conclusao = tag("Concluída", "ok", "check") if concluida else ""
 
@@ -1304,6 +1314,58 @@ def render_lista_atividades():
                     <div class="sf-act-desc">{h(atividade["descricao"])}</div>
                 """)
 
+                editando = (
+                    st.session_state.get("editando_atividade_id") == atividade["id"]
+                )
+                if editando:
+                    token_edicao = st.session_state.get("token_edicao_atividade", 0)
+                    with st.form(f"form_editar_atividade_{atividade['id']}_{token_edicao}"):
+                        nome_editado = st.text_input(
+                            "Nome da atividade", value=atividade["nome"],
+                            max_chars=80,
+                            key=f"editar_nome_{atividade['id']}_{token_edicao}",
+                        )
+                        descricao_editada = st.text_area(
+                            "Descrição", value=atividade["descricao"],
+                            max_chars=1000,
+                            key=f"editar_descricao_{atividade['id']}_{token_edicao}",
+                        )
+                        col_prazo_editado, col_dificuldade_editada = st.columns(2)
+                        prazo_editado = col_prazo_editado.date_input(
+                            "Prazo", value=prazo_data, format="DD/MM/YYYY",
+                            key=f"editar_prazo_{atividade['id']}_{token_edicao}",
+                        )
+                        dificuldade_editada = col_dificuldade_editada.selectbox(
+                            "Dificuldade", db.DIFICULDADES,
+                            index=db.DIFICULDADES.index(atividade["dificuldade"]),
+                            key=f"editar_dificuldade_{atividade['id']}_{token_edicao}",
+                        )
+                        col_salvar_edicao, col_cancelar_edicao = st.columns(2)
+                        salvar_edicao = col_salvar_edicao.form_submit_button(
+                            "Salvar alterações", type="primary",
+                        )
+                        cancelar_edicao = col_cancelar_edicao.form_submit_button("Cancelar")
+
+                    if salvar_edicao:
+                        try:
+                            db.atualizar_atividade(
+                                atividade["id"], usuario_id, nome_editado,
+                                descricao_editada, prazo_editado.isoformat(),
+                                dificuldade_editada,
+                            )
+                            st.session_state.pop("editando_atividade_id", None)
+                            plano_atual = st.session_state.get("plano_atual")
+                            if plano_atual and plano_atual.get("atividade_id") == atividade["id"]:
+                                st.session_state.pop("plano_atual", None)
+                            st.toast("Atividade atualizada. O plano anterior foi preservado no histórico.")
+                            st.rerun()
+                        except ValueError as erro:
+                            alerta("hot", str(erro))
+                    if cancelar_edicao:
+                        st.session_state.pop("editando_atividade_id", None)
+                        st.session_state["token_edicao_atividade"] = token_edicao + 1
+                        st.rerun()
+
                 confirmar_exclusao = (
                     st.session_state.get("confirmar_exclusao")
                     == atividade["id"]
@@ -1311,24 +1373,42 @@ def render_lista_atividades():
 
                 # ---------- Botões ----------
 
-                if not confirmar_exclusao:
+                if editando:
+                    gerar = False
+                    alternar_conclusao = False
+                    editar = False
+                    excluir = False
+                    confirmar = False
+                    cancelar = False
 
-                    col_gerar, col_concluir, col_excluir, _ = st.columns([1.5, 1.3, 1.2, 1.7])
+                elif not confirmar_exclusao:
 
-                    tem_plano = db.atividade_tem_plano(atividade["id"], st.session_state["usuario_autenticado"]["id"])
+                    col_gerar, col_concluir, col_editar, col_excluir = st.columns([1.6, 1.1, 0.9, 0.9])
+
+                    plano_vigente = bool(registro_atual and registro_atual.get("vigente", 1))
+                    tem_plano = atividade["id"] in ids_com_plano
 
                     gerar = col_gerar.button(
-                        label="Plano já gerado" if tem_plano else "Gerar plano com IA",
+                        label=(
+                            "Plano vigente" if plano_vigente
+                            else "Gerar plano atualizado" if tem_plano
+                            else "Gerar plano com IA"
+                        ),
                         icon=":material/auto_awesome:",
                         key=f"gerar_{atividade['id']}",
                         type="primary",
-                        disabled=tem_plano or concluida
+                        disabled=plano_vigente or concluida
                     )
 
                     alternar_conclusao = col_concluir.button(
                         "Reabrir" if concluida else "Concluir",
                         icon=":material/undo:" if concluida else ":material/check_circle:",
                         key=f"concluir_{atividade['id']}"
+                    )
+
+                    editar = col_editar.button(
+                        "Editar", icon=":material/edit:",
+                        key=f"editar_{atividade['id']}",
                     )
 
                     excluir = col_excluir.button(
@@ -1363,15 +1443,12 @@ def render_lista_atividades():
 
                     gerar = False
                     alternar_conclusao = False
+                    editar = False
                     excluir = False
 
                 # ---------- Geração do plano ----------
 
                 if gerar:
-                    if db.atividade_tem_plano(atividade["id"], st.session_state["usuario_autenticado"]["id"]):
-                        st.session_state["atividade_com_plano"] = atividade["id"]
-                        st.rerun()
-
                     with st.spinner(
                         "A inteligência artificial está "
                         "organizando sua atividade..."
@@ -1428,6 +1505,13 @@ def render_lista_atividades():
 
                     st.rerun()
 
+                if editar:
+                    st.session_state["editando_atividade_id"] = atividade["id"]
+                    st.session_state["token_edicao_atividade"] = (
+                        st.session_state.get("token_edicao_atividade", 0) + 1
+                    )
+                    st.rerun()
+
                 # ---------- Exclusão ----------
 
                 if excluir:
@@ -1469,7 +1553,8 @@ def render_lista_atividades():
 
             # Exibe cada plano logo abaixo do card da atividade correspondente.
             planos_da_atividade = planos_por_atividade.get(atividade["id"], [])
-            for registro_plano in planos_da_atividade:
+            total_planos = len(planos_da_atividade)
+            for indice_plano, registro_plano in enumerate(planos_da_atividade):
                 try:
                     conteudo_plano = json.loads(registro_plano["conteudo"])
                 except (json.JSONDecodeError, TypeError):
@@ -1477,7 +1562,13 @@ def render_lista_atividades():
                     continue
 
                 criado_em = formatar_datahora(registro_plano["criado_em"])
-                with st.expander(f"Plano de estudos · {criado_em}"):
+                numero_versao = total_planos - indice_plano
+                with st.expander(f"Plano {numero_versao} · {criado_em}"):
+                    render(
+                        tag("Vigente", "ok", "check")
+                        if registro_plano.get("vigente", 1)
+                        else tag("Versão anterior", "neutral")
+                    )
                     render(tag(f"Modelo: {registro_plano['modelo']}"))
                     exibir_plano(conteudo_plano)
 

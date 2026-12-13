@@ -39,6 +39,13 @@ def _migrar(conn):
             "ALTER TABLE atividades ADD COLUMN usuario_id INTEGER "
             "REFERENCES usuarios(id) ON DELETE CASCADE"
         )
+    colunas_planos = {r["name"] for r in conn.execute("PRAGMA table_info(planos)")}
+    if "vigente" not in colunas_planos:
+        conn.execute("ALTER TABLE planos ADD COLUMN vigente INTEGER NOT NULL DEFAULT 1")
+        conn.execute(
+            "UPDATE planos SET vigente = 0 WHERE id NOT IN "
+            "(SELECT MAX(id) FROM planos GROUP BY atividade_id)"
+        )
     conn.executescript(
         """
         CREATE INDEX IF NOT EXISTS idx_atividades_usuario
@@ -226,6 +233,57 @@ def obter_atividade(atividade_id: int, usuario_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def atualizar_atividade(
+    atividade_id: int,
+    usuario_id: int,
+    nome: str,
+    descricao: str,
+    prazo: str,
+    dificuldade: str,
+) -> bool:
+    """Atualiza uma atividade e marca seus planos anteriores como desatualizados."""
+    nome = nome.strip()
+    descricao = descricao.strip()
+    if len(nome) < 3:
+        raise ValueError("O nome deve possuir pelo menos 3 caracteres.")
+    if len(nome) > 80:
+        raise ValueError("O nome não pode ultrapassar 80 caracteres.")
+    if len(descricao) < 10:
+        raise ValueError("A descrição deve possuir pelo menos 10 caracteres.")
+    if len(descricao) > 1000:
+        raise ValueError("A descrição não pode ultrapassar 1000 caracteres.")
+    try:
+        date.fromisoformat(prazo)
+    except (ValueError, TypeError):
+        raise ValueError("O prazo informado é inválido.")
+    if dificuldade not in DIFICULDADES:
+        raise ValueError("A dificuldade informada é inválida.")
+
+    with conectar() as conn:
+        atual = conn.execute(
+            "SELECT nome, descricao, prazo, dificuldade FROM atividades "
+            "WHERE id = ? AND usuario_id = ?",
+            (atividade_id, usuario_id),
+        ).fetchone()
+        if not atual:
+            return False
+
+        novos_valores = (nome, descricao, prazo, dificuldade)
+        if tuple(atual) == novos_valores:
+            return True
+
+        conn.execute(
+            "UPDATE atividades SET nome = ?, descricao = ?, prazo = ?, dificuldade = ? "
+            "WHERE id = ? AND usuario_id = ?",
+            (*novos_valores, atividade_id, usuario_id),
+        )
+        conn.execute(
+            "UPDATE planos SET vigente = 0 WHERE atividade_id = ?",
+            (atividade_id,),
+        )
+        return True
+
+
 def excluir_atividade(atividade_id: int, usuario_id: int) -> bool:
     with conectar() as conn:
         cur = conn.execute(
@@ -264,8 +322,9 @@ def salvar_plano(atividade_id: int, usuario_id: int, conteudo_json: str, modelo:
             "SELECT 1 FROM atividades WHERE id = ? AND usuario_id = ?", (atividade_id, usuario_id)
         ).fetchone():
             raise ValueError("Atividade não encontrada para esta conta.")
+        conn.execute("UPDATE planos SET vigente = 0 WHERE atividade_id = ?", (atividade_id,))
         cur = conn.execute(
-            "INSERT INTO planos (atividade_id, conteudo, modelo) VALUES (?, ?, ?)",
+            "INSERT INTO planos (atividade_id, conteudo, modelo, vigente) VALUES (?, ?, ?, 1)",
             (atividade_id, conteudo_json, modelo),
         )
         return cur.lastrowid
@@ -276,7 +335,7 @@ def listar_planos(usuario_id: int) -> list[dict]:
         rows = conn.execute(
             """
             SELECT p.id, p.atividade_id, a.nome AS atividade, p.conteudo,
-                   p.modelo, p.criado_em
+                   p.modelo, p.criado_em, p.vigente
             FROM planos p
             JOIN atividades a ON a.id = p.atividade_id
             WHERE a.usuario_id = ?
