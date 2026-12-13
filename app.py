@@ -575,6 +575,14 @@ def ir_para(pagina: str):
     st.session_state["pagina"] = pagina
 
 
+def ir_para_plano(atividade_id: int, plano_id: int):
+    st.session_state["pagina"] = "Histórico"
+    st.session_state["plano_para_abrir"] = {
+        "atividade_id": atividade_id,
+        "plano_id": plano_id,
+    }
+
+
 def limpar_estado_usuario():
     """Remove dados temporários associados à conta da sessão atual."""
     for chave in (
@@ -746,7 +754,7 @@ with st.sidebar:
         pagina = st.radio(
             "Navegação",
             list(PAGINAS),
-            format_func=lambda p: f":material/{PAGINAS[p]}: {p}",
+            format_func=lambda p: f":material/{PAGINAS[p]}: {'Cadastro' if p == 'Atividades' else p}",
             key="pagina",
             label_visibility="collapsed",
         )
@@ -1007,12 +1015,9 @@ def pagina_painel():
 def pagina_atividades():
 
     cabecalho(
-        "Atividades",
+        "Cadastrar atividade",
         "Cadastre suas atividades e gere um plano de execução para cada uma.",
     )
-
-    # O plano gerado aparece no topo, acima da lista
-    area_resultado = st.container()
 
     # ---------- Cadastro ----------
 
@@ -1129,9 +1134,10 @@ def pagina_atividades():
                     with st.spinner("A IA está preparando seu plano..."):
                         try:
                             plano, modelo = gerar_plano(atividade_intake, preferencias)
-                            db.salvar_plano(intake["atividade_id"], st.session_state["usuario_autenticado"]["id"], plano.model_dump_json(ensure_ascii=False), modelo)
+                            plano_id = db.salvar_plano(intake["atividade_id"], st.session_state["usuario_autenticado"]["id"], plano.model_dump_json(ensure_ascii=False), modelo)
                             st.session_state["plano_atual"] = {
                                 "atividade_id": intake["atividade_id"],
+                                "plano_id": plano_id,
                                 "atividade": atividade_intake["nome"],
                                 "plano": plano.model_dump(),
                                 "modelo": modelo,
@@ -1142,46 +1148,21 @@ def pagina_atividades():
                         except ErroIA as erro:
                             alerta("hot", str(erro))
 
-    # ---------- Resultado recente (renderizado no topo da página) ----------
+    # ---------- Acesso ao plano recém-gerado ----------
 
     resultado = st.session_state.get("plano_atual")
 
     if resultado:
 
-        with area_resultado:
-
-            with card("c7"):
-
-                atividade_do_plano = None
-                if resultado.get("atividade_id"):
-                    atividade_do_plano = db.obter_atividade(
-                        resultado["atividade_id"],
-                        st.session_state["usuario_autenticado"]["id"],
-                    )
-                if atividade_do_plano and not atividade_do_plano["concluida_em"]:
-                    if st.button(
-                        "Concluir atividade", icon=":material/check_circle:",
-                        key=f"concluir_plano_{resultado['atividade_id']}",
-                    ):
-                        db.concluir_atividade(
-                            resultado["atividade_id"],
-                            st.session_state["usuario_autenticado"]["id"],
-                        )
-                        st.toast("Atividade concluída. Bom trabalho!")
-                        st.rerun()
-
-                render(f"""
-                    <div class="sf-act-head">
-                        <div class="sf-card-title" style="font-size:1.2rem">
-                            Plano gerado: {h(resultado["atividade"])}
-                        </div>
-                        {tag(f"Modelo: {resultado['modelo']}")}
-                    </div>
-                """)
-
-                exibir_plano(resultado["plano"])
-
-            st.write("")
+        alerta("ok", f'Plano de estudos de "{resultado["atividade"]}" gerado e salvo.')
+        st.button(
+            "Acessar plano",
+            icon=":material/arrow_forward:",
+            type="primary",
+            on_click=ir_para_plano,
+            args=(resultado["atividade_id"], resultado["plano_id"]),
+            key="acessar_plano_recente",
+        )
 
 
 def render_lista_atividades():
@@ -1462,7 +1443,7 @@ def render_lista_atividades():
                                 ensure_ascii=False
                             )
 
-                            db.salvar_plano(
+                            plano_id = db.salvar_plano(
                                 atividade["id"], st.session_state["usuario_autenticado"]["id"],
                                 conteudo,
                                 modelo
@@ -1470,6 +1451,7 @@ def render_lista_atividades():
 
                             st.session_state["plano_atual"] = {
                                 "atividade_id": atividade["id"],
+                                "plano_id": plano_id,
                                 "atividade": atividade["nome"],
                                 "plano": plano.model_dump(),
                                 "modelo": modelo
@@ -1563,7 +1545,12 @@ def render_lista_atividades():
 
                 criado_em = formatar_datahora(registro_plano["criado_em"])
                 numero_versao = total_planos - indice_plano
-                with st.expander(f"Plano {numero_versao} · {criado_em}"):
+                plano_para_abrir = st.session_state.get("plano_para_abrir", {})
+                abrir_plano = plano_para_abrir.get("plano_id") == registro_plano["id"]
+                with st.expander(
+                    f"Plano {numero_versao} · {criado_em}",
+                    expanded=abrir_plano,
+                ):
                     render(
                         tag("Vigente", "ok", "check")
                         if registro_plano.get("vigente", 1)
@@ -1585,6 +1572,7 @@ def pagina_historico():
     )
 
     render_lista_atividades()
+    st.session_state.pop("plano_para_abrir", None)
 
 
 # ---------- Roteamento ----------
