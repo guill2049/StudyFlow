@@ -492,6 +492,19 @@ button[data-testid="stBaseButton-primary"]:hover, button[data-testid="stBaseButt
 [data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] { background: var(--sf-surface) !important; }
 [role="option"], [role="option"] * { color: var(--sf-ink) !important; }
 [data-testid="stDialog"] [role="dialog"] { background: var(--sf-mist); color: var(--sf-ink); }
+[data-testid="stDialog"] button[aria-label*="Close"],
+[data-testid="stDialog"] button[aria-label*="close"],
+[data-testid="stDialog"] button[title*="Close"] {
+    color: var(--sf-dialog-close) !important;
+    opacity: 1 !important;
+}
+[data-testid="stDialog"] button[aria-label*="Close"] svg,
+[data-testid="stDialog"] button[aria-label*="close"] svg,
+[data-testid="stDialog"] button[title*="Close"] svg {
+    color: var(--sf-dialog-close) !important;
+    stroke: var(--sf-dialog-close) !important;
+    opacity: 1 !important;
+}
 
 /* Botões de abrir/recolher a barra lateral */
 [data-testid="stExpandSidebarButton"] {
@@ -554,6 +567,7 @@ PALETAS_TEMA = {
         "alert-ok-border": "#a5d3bd", "alert-ok-text": "#14603f",
         "welcome-start": "#f7fafa", "welcome-hint": "rgba(255,255,255,0.62)",
         "theme-toggle-bg": "#e0ebeb", "theme-toggle-fg": "#1f2e2e",
+        "dialog-close": "#5b7171",
     },
     "escuro": {
         "ink": "#e3eeee", "surface": "#202e2e", "accent": "#83b1b1",
@@ -569,6 +583,7 @@ PALETAS_TEMA = {
         "alert-ok-border": "#3d7659", "alert-ok-text": "#b5f0ce",
         "welcome-start": "#263737", "welcome-hint": "rgba(255,255,255,0.04)",
         "theme-toggle-bg": "#101919", "theme-toggle-fg": "#e3eeee",
+        "dialog-close": "#d4e2e2",
     },
 }
 
