@@ -160,6 +160,47 @@ def autenticar_usuario(email: str, senha: str) -> dict | None:
         return None
 
 
+def excluir_usuario(usuario_id: int, senha: str) -> str:
+    """Exclui uma conta após validar a senha e remove tentativas de login associadas."""
+    with conectar() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT email, senha_hash FROM usuarios WHERE id = ?", (usuario_id,)
+        ).fetchone()
+        if not row:
+            return "not_found"
+
+        email = row["email"]
+        conn.execute(
+            "DELETE FROM tentativas_login WHERE tentativa_em < datetime('now', ?)",
+            (f"-{JANELA_LOGIN_MINUTOS} minutes",),
+        )
+        tentativas = conn.execute(
+            "SELECT COUNT(*) FROM tentativas_login WHERE email = ?", (email,)
+        ).fetchone()[0]
+        if tentativas >= MAX_TENTATIVAS_LOGIN:
+            return "blocked"
+
+        valido = False
+        try:
+            algoritmo, iteracoes, salt_hex, hash_esperado = row["senha_hash"].split("$", 3)
+            if algoritmo == "pbkdf2_sha256":
+                hash_atual = hashlib.pbkdf2_hmac(
+                    "sha256", senha.encode("utf-8"), bytes.fromhex(salt_hex), int(iteracoes)
+                ).hex()
+                valido = hmac.compare_digest(hash_atual, hash_esperado)
+        except (AttributeError, TypeError, ValueError):
+            valido = False
+
+        if not valido:
+            conn.execute("INSERT INTO tentativas_login (email) VALUES (?)", (email,))
+            return "invalid_password"
+
+        conn.execute("DELETE FROM usuarios WHERE id = ?", (usuario_id,))
+        conn.execute("DELETE FROM tentativas_login WHERE email = ?", (email,))
+        return "deleted"
+
+
 # ---------- Atividades (RF01, RF02) ----------
 
 def criar_atividade(usuario_id: int, nome: str, descricao: str, prazo: str, dificuldade: str) -> int:

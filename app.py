@@ -362,6 +362,49 @@ div[class*="st-key-dashboard-task-"] {
     color: var(--sf-theme-toggle-fg) !important;
     opacity: 1 !important;
 }
+
+/* Engrenagem de configurações da conta (botão simples que alterna o mini card) */
+.st-key-account-settings-toggle button {
+    width: 2.5rem;
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0 !important;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    border-color: transparent !important;
+    color: var(--sf-sidebar-text) !important;
+}
+.st-key-account-settings-toggle button:hover {
+    background: rgba(224,235,235,0.12) !important;
+    border-color: var(--sf-sidebar-muted) !important;
+}
+.st-key-account-settings-toggle button *,
+.st-key-account-settings-toggle [data-testid="stIconMaterial"] {
+    color: var(--sf-sidebar-text) !important;
+    opacity: 1 !important;
+}
+
+/* Mini card de opções da conta (renderizado na própria sidebar) */
+.st-key-account-options {
+    margin: 0 0 .75rem;
+    padding: .8rem;
+    border: 1px solid rgba(224,235,235,0.18);
+    border-radius: 12px;
+    background: rgba(224,235,235,0.06);
+}
+.st-key-account-options .sf-card-title {
+    color: var(--sf-sidebar-text);
+    font-size: .85rem;
+    margin-bottom: 8px;
+}
+[data-testid="stSidebar"] .st-key-login-footer .st-key-account-options button:hover {
+    border-color: var(--sf-hot);
+    color: var(--sf-hot);
+}
+
 .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"],
 button[data-testid="stBaseButton-primary"], button[data-testid="stBaseButton-primaryFormSubmit"] {
     background: var(--sf-accent); border-color: var(--sf-accent); color: var(--sf-ink);
@@ -676,12 +719,26 @@ def ir_para_plano(atividade_id: int, plano_id: int):
     }
 
 
+def alternar_opcoes_conta():
+    """Abre/fecha o mini card de configurações da conta na barra lateral."""
+    st.session_state["mostrar_opcoes_conta"] = not st.session_state.get(
+        "mostrar_opcoes_conta", False
+    )
+
+
+def abrir_exclusao_conta():
+    """Fecha o mini card e solicita a abertura do diálogo de exclusão."""
+    st.session_state["mostrar_opcoes_conta"] = False
+    st.session_state["abrir_dialogo_exclusao"] = True
+
+
 def limpar_estado_usuario():
     """Remove dados temporários associados à conta da sessão atual."""
     for chave in (
         "plano_atual", "mensagem_plano_gerado", "intake_plano",
         "confirmar_exclusao", "atividade_com_plano",
         "login_senha_visual", "registro_senha_visual", "registro_confirmar_visual",
+        "abrir_dialogo_exclusao", "mostrar_opcoes_conta",
     ):
         st.session_state.pop(chave, None)
 
@@ -829,6 +886,55 @@ def dialogo_conta():
             st.rerun()
 
 
+@st.dialog("Excluir conta", width="small")
+def dialogo_excluir_conta():
+    alerta(
+        "hot",
+        "Esta ação é permanente. Sua conta, atividades e todos os planos associados serão excluídos."
+    )
+    with st.form("form_excluir_conta"):
+        senha = st.text_input(
+            "Confirme sua senha", type="password", key="senha_excluir_conta"
+        )
+        confirmar = st.checkbox(
+            "Entendo que a exclusão é permanente.", key="confirmar_exclusao_conta"
+        )
+        excluir = st.form_submit_button(
+            "Excluir minha conta", type="primary", use_container_width=True
+        )
+
+    if st.button("Cancelar", key="cancelar_exclusao_conta"):
+        st.session_state.pop("abrir_dialogo_exclusao", None)
+        st.rerun()
+
+    if excluir:
+        if not confirmar:
+            alerta("warn", "Marque a confirmação para continuar.")
+            return
+        if not senha:
+            alerta("warn", "Digite sua senha para confirmar a exclusão.")
+            return
+
+        resultado = db.excluir_usuario(
+            st.session_state["usuario_autenticado"]["id"], senha
+        )
+        if resultado == "deleted":
+            limpar_estado_usuario()
+            st.session_state.pop("usuario_autenticado", None)
+            st.session_state.pop("abrir_dialogo_exclusao", None)
+            st.toast("Sua conta foi excluída.")
+            st.rerun()
+        elif resultado == "blocked":
+            alerta("hot", "Muitas tentativas. Aguarde 15 minutos antes de tentar novamente.")
+        elif resultado == "not_found":
+            limpar_estado_usuario()
+            st.session_state.pop("usuario_autenticado", None)
+            st.session_state.pop("abrir_dialogo_exclusao", None)
+            st.rerun()
+        else:
+            alerta("hot", "A senha está incorreta.")
+
+
 # ---------- Barra lateral ----------
 
 with st.sidebar:
@@ -857,12 +963,34 @@ with st.sidebar:
     with st.container(key="login-footer"):
         if usuario_atual:
             nome_usuario = usuario_atual["nome"]
-            render(f"""
-                <div class="sf-user">
-                    <div class="sf-user-avatar">{h(nome_usuario[:1].upper())}</div>
-                    <div class="sf-user-name">{h(nome_usuario)}</div>
-                </div>
-            """)
+            col_usuario, col_configuracoes = st.columns([6, 1], vertical_alignment="center")
+            with col_usuario:
+                render(f"""
+                    <div class="sf-user">
+                        <div class="sf-user-avatar">{h(nome_usuario[:1].upper())}</div>
+                        <div class="sf-user-name">{h(nome_usuario)}</div>
+                    </div>
+                """)
+            with col_configuracoes:
+                with st.container(key="account-settings-toggle"):
+                    st.button(
+                        ":material/settings:",
+                        help="Configurações da conta",
+                        key="alternar_opcoes_conta",
+                        on_click=alternar_opcoes_conta,
+                    )
+
+            if st.session_state.get("mostrar_opcoes_conta"):
+                with st.container(key="account-options"):
+                    render('<div class="sf-card-title">Configurações da conta</div>')
+                    st.button(
+                        "Excluir conta",
+                        icon=":material/person_remove:",
+                        key="abrir_exclusao_conta",
+                        on_click=abrir_exclusao_conta,
+                        use_container_width=True,
+                    )
+
             if st.button("Sair", icon=":material/logout:", use_container_width=True, key="logout"):
                 limpar_estado_usuario()
                 st.session_state.pop("usuario_autenticado", None)
@@ -1713,3 +1841,7 @@ else:
 
 if st.session_state.get("abrir_dialogo_conta", False):
     dialogo_conta()
+
+# .pop consome a flag: fechar o diálogo (X ou Cancelar) não o reabre no próximo rerun
+if st.session_state.pop("abrir_dialogo_exclusao", False):
+    dialogo_excluir_conta()
