@@ -984,7 +984,7 @@ with st.sidebar:
         pagina = st.radio(
             "Navegação",
             list(PAGINAS),
-            format_func=lambda p: f":material/{PAGINAS[p]}: {'Cadastro' if p == 'Atividades' else p}",
+            format_func=lambda p: f":material/{PAGINAS[p]}: {'Cadastro' if p == 'Atividades' else 'Atividades' if p == 'Histórico' else p}",
             key="pagina",
             label_visibility="collapsed",
         )
@@ -1819,8 +1819,8 @@ def render_lista_atividades():
 def pagina_historico():
 
     cabecalho(
-        "Atividades e histórico",
-        "Filtre suas atividades e consulte cada plano logo abaixo do card correspondente.",
+        "Atividades",
+        "Acompanhe suas atividades e consulte cada plano logo abaixo do card correspondente.",
     )
 
     render_lista_atividades()
