@@ -6,6 +6,7 @@ import json
 from datetime import date, datetime, timedelta
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 import db
 import ai
@@ -598,6 +599,82 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# O Streamlit não oferece Enter-para-avançar como opção nativa. Este listener
+# captura Enter nos controles de formulário, move o foco e envia ao chegar ao fim.
+components.html(
+    """
+    <script>
+    (() => {
+      let doc;
+      try { doc = window.parent.document; } catch (_) { return; }
+      if (doc.__studyflowEnterNavigationHandler) {
+        doc.removeEventListener("keydown", doc.__studyflowEnterNavigationHandler, true);
+      }
+
+      const enterHandler = (event) => {
+        if (event.key !== "Enter" || event.altKey || event.metaKey) return;
+        const active = doc.activeElement;
+        if (!active || active.isContentEditable || active.tagName === "BUTTON") return;
+
+        const form = active.closest('[data-testid="stForm"]');
+        if (!form) return;
+
+        if (active.matches('input[type="checkbox"]')) {
+          event.preventDefault();
+          active.click();
+          const submit = form.querySelector('button[type="submit"]');
+          if (submit) submit.focus();
+          return;
+        }
+
+        const combo = active.closest('[role="combobox"]');
+        if (combo && combo.getAttribute("aria-expanded") === "true") return;
+        if (active.tagName === "TEXTAREA" && event.shiftKey) return;
+
+        const fields = [...form.querySelectorAll(
+          'input:not([type="hidden"]):not([type="submit"]), textarea, [role="combobox"]'
+        )].filter((field) => {
+          if (field.matches("input") && field.closest('[role="combobox"]')) return false;
+          if (field.disabled || field.getAttribute("aria-hidden") === "true") return false;
+          return field.getClientRects().length > 0;
+        });
+
+        const current = combo || active;
+        const index = fields.indexOf(current);
+        if (index < 0) return;
+
+        const next = fields[index + 1];
+        if (next) {
+          event.preventDefault();
+          event.stopPropagation();
+          const focusTarget = next.matches('[role="combobox"]')
+            ? next.querySelector('input') || next
+            : next;
+          focusTarget.focus();
+          if (focusTarget.select && focusTarget.tagName === "INPUT") focusTarget.select();
+          return;
+        }
+
+        // No último campo, deixamos o Enter nativo do formulário enviar os dados.
+        if (combo) {
+          const submit = form.querySelector('button[type="submit"]');
+          if (submit) {
+            event.preventDefault();
+            event.stopPropagation();
+            submit.focus();
+          }
+        }
+      };
+      doc.__studyflowEnterNavigationHandler = enterHandler;
+      doc.addEventListener("keydown", enterHandler, true);
+    })();
+    </script>
+    """,
+    height=0,
+    width=0,
+    tab_index=-1,
+)
+
 # ---------- Constantes e utilitários ----------
 
 COR_ACENTO = paleta_atual["accent"]
@@ -880,9 +957,11 @@ def dialogo_conta():
     modo = st.session_state.get("login_modo", "login")
     if modo == "login":
         st.caption("Entre na sua conta para continuar.")
-        email = st.text_input("E-mail", placeholder="voce@exemplo.com", key="login_email_visual")
-        senha = st.text_input("Senha", type="password", placeholder="Sua senha", key="login_senha_visual")
-        if st.button("Entrar", type="primary", use_container_width=True, key="login_enviar_visual"):
+        with st.form("form_login_visual"):
+            email = st.text_input("E-mail", placeholder="voce@exemplo.com", key="login_email_visual")
+            senha = st.text_input("Senha", type="password", placeholder="Sua senha", key="login_senha_visual")
+            entrar = st.form_submit_button("Entrar", type="primary", use_container_width=True)
+        if entrar:
             usuario = db.autenticar_usuario(email, senha)
             if usuario and usuario.get("bloqueado"):
                 st.error("Muitas tentativas de acesso. Aguarde 15 minutos antes de tentar novamente.")
@@ -900,11 +979,13 @@ def dialogo_conta():
             st.rerun()
     else:
         st.caption("Crie uma conta para começar.")
-        nome = st.text_input("Nome", placeholder="Seu nome", key="registro_nome_visual")
-        email = st.text_input("E-mail", placeholder="voce@exemplo.com", key="registro_email_visual")
-        senha = st.text_input("Senha", type="password", placeholder="Mínimo de 10 caracteres", key="registro_senha_visual")
-        confirmar_senha = st.text_input("Confirmar senha", type="password", placeholder="Digite a senha novamente", key="registro_confirmar_visual")
-        if st.button("Criar conta", type="primary", use_container_width=True, key="registro_enviar_visual"):
+        with st.form("form_registro_visual"):
+            nome = st.text_input("Nome", placeholder="Seu nome", key="registro_nome_visual")
+            email = st.text_input("E-mail", placeholder="voce@exemplo.com", key="registro_email_visual")
+            senha = st.text_input("Senha", type="password", placeholder="Mínimo de 10 caracteres", key="registro_senha_visual")
+            confirmar_senha = st.text_input("Confirmar senha", type="password", placeholder="Digite a senha novamente", key="registro_confirmar_visual")
+            criar_conta = st.form_submit_button("Criar conta", type="primary", use_container_width=True)
+        if criar_conta:
             if senha != confirmar_senha:
                 st.error("As senhas não coincidem.")
             else:
@@ -1283,19 +1364,23 @@ def pagina_atividades():
         render('<div class="sf-card-title">Nova atividade</div>')
         render('<div class="sf-card-sub">Quanto mais detalhes, melhor o plano gerado.</div>')
 
-        with st.form("form_atividade", clear_on_submit=True):
+        # Enter envia o formulário; falhas de validação mantêm os campos preenchidos.
+        token_form = st.session_state.get("token_form_atividade", 0)
+        with st.form(f"form_atividade_{token_form}"):
 
             nome = st.text_input(
                 "Nome da atividade",
                 max_chars=80,
-                placeholder="Ex.: Estudar programação orientada a objetos"
+                placeholder="Ex.: Estudar programação orientada a objetos",
+                key=f"nome_atividade_{token_form}",
             )
 
             descricao = st.text_area(
                 "Descrição",
                 height=120,
                 max_chars=1000,
-                placeholder="Descreva o que precisa aprender ou realizar..."
+                placeholder="Descreva o que precisa aprender ou realizar...",
+                key=f"descricao_atividade_{token_form}",
             )
 
             col1, col2 = st.columns(2)
@@ -1303,13 +1388,15 @@ def pagina_atividades():
             prazo = col1.date_input(
                 "Prazo",
                 min_value=date.today(),
-                format="DD/MM/YYYY"
+                format="DD/MM/YYYY",
+                key=f"prazo_atividade_{token_form}",
             )
 
             dificuldade = col2.selectbox(
                 "Dificuldade",
                 db.DIFICULDADES,
-                index=1
+                index=1,
+                key=f"dificuldade_atividade_{token_form}",
             )
 
             enviado = st.form_submit_button(
@@ -1351,6 +1438,8 @@ def pagina_atividades():
                         "preferencias": "",
                         "fase": "perguntas",
                     }
+                    # Uma chave nova limpa o formulário após o cadastro bem-sucedido.
+                    st.session_state["token_form_atividade"] = token_form + 1
                     st.toast("Atividade cadastrada. Vamos personalizar seu plano.")
 
                 except ValueError as erro:
